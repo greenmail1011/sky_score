@@ -219,9 +219,9 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 防守違規主要靠畫面按鈕輸入（手持器組合鍵不好按、預設關閉）：加寬、加高、加大字 */
     .foul-row .fw-a3, .foul-row .fw-b3 { flex:1.8; }
     /* 連線計分器後：得分交給遙控端，畫面只留進攻／防守違規按鈕 */
-    body.hw-on .score-row { max-height:12px; overflow:hidden; opacity:.45; background:var(--bdr); border-radius:6px;
+    .score-row { max-height:12px; overflow:hidden; opacity:.45; background:var(--bdr); border-radius:6px;
       transition:max-height .18s ease, opacity .18s ease; }
-    body.hw-on .score-row:hover { max-height:240px; opacity:1; background:none; }
+    .score-row:hover { max-height:240px; opacity:1; background:none; }
     .foul-row .fw-a3 .ev-btn, .foul-row .fw-b3 .ev-btn { min-height:84px; padding:14px 4px; }
     .foul-row .fw-a3 .ev-name, .foul-row .fw-b3 .ev-name { font-size:clamp(1.1rem,3.4vw,1.8rem); }
 
