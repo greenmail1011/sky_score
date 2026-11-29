@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>2026 RoboRAVE Hsinchu Rally｜觀眾計分板</title>
+<!-- 頁籤icon：各頁面不同顏色＋圖形，開一堆分頁時才分得出來。觀眾計分板＝藍色螢幕 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2360a5fa'/%3E%3Cg fill='none' stroke='%230b1020' stroke-width='3'%3E%3Crect x='6' y='9' width='20' height='13' rx='2'/%3E%3C/g%3E%3C/svg%3E">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --blue:#1d4ed8; --blue-b:#60a5fa; --blue-d:rgba(29,78,216,.18);
+    --red:#b91c1c;  --red-b:#f87171;  --red-d:rgba(185,28,28,.18);
+    --bg:#07071a; --sf:#0e0e24; --sf2:#16162e; --bdr:#1e1e40;
+    --text:#e2e8f0; --muted:#64748b; --gold:#fbbf24;
+  }
+  html { height:100%; height:100dvh; }
+  html,body { overflow:hidden; width:100%; max-width:100vw; overflow-x:hidden;
+    font-family:'Helvetica Neue',Arial,'PingFang TC','Microsoft JhengHei',sans-serif;
+    background:var(--bg); color:var(--text);
+    -webkit-tap-highlight-color:transparent; user-select:none; }
+  body { height:100%; height:100dvh; display:flex; flex-direction:column; }
+
+  /* ── 這一頁純顯示、不含任何計分按鈕，是給觀眾／大螢幕看的：
+     跟計分者手上的計分板.html同步同一場比賽（同一組房間碼），左右可以各自獨立決定隊伍排在哪一邊，
+     不用把整個畫面鏡像（文字鏡像會變得不能讀），只是排列順序不同而已 ── */
+
+  /* ── 加入房間畫面 ── */
+  #joinScreen { flex:1; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .join-card { width:100%; max-width:420px; background:var(--sf); border:1px solid var(--bdr);
+    border-radius:18px; padding:32px 28px; text-align:center; }
+  .join-title { font-size:1.3rem; font-weight:900; margin-bottom:6px; }
+  .join-sub { font-size:.82rem; color:var(--muted); margin-bottom:22px; line-height:1.6; }
+  .join-input { width:100%; background:var(--sf2); border:2px solid var(--bdr); color:var(--text);
+    font-size:1.6rem; font-weight:900; letter-spacing:6px; text-align:center;
+    padding:12px; border-radius:12px; font-variant-numeric:tabular-nums; }
+  .join-input:focus { outline:none; border-color:var(--gold); }
+  .join-btn { width:100%; margin-top:14px; background:var(--gold); color:#1a1200; border:none;
+    padding:13px; border-radius:12px; font-size:1.05rem; font-weight:900; cursor:pointer; }
+  .join-btn:hover { filter:brightness(1.08); }
+  .join-hint { margin-top:16px; font-size:.72rem; color:var(--muted); }
+
+  /* ── 主顯示畫面 ── */
+  #displayScreen { display:none; flex-direction:column; height:100%; }
+
+  .event-title-bar { flex-shrink:0; display:none;
+    background:linear-gradient(90deg, rgba(29,78,216,.3), rgba(185,28,28,.3));
+    border-bottom:1px solid var(--bdr);
+    padding:8px 12px; padding-top:calc(8px + env(safe-area-inset-top)); text-align:center; }
+  #eventTitleText { font-size:clamp(1rem,3.2vw,1.9rem); font-weight:900; color:#fff; letter-spacing:1px; }
+
+  header { flex-shrink:0; background:var(--sf); border-bottom:1px solid var(--bdr);
+    padding:6px 12px; padding-top:calc(6px + env(safe-area-inset-top));
+    padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right));
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; row-gap:5px; }
+  .hd-title { font-size:.78rem; font-weight:700; color:#7c8fb5; white-space:nowrap; }
+  #periodDisplay { font-size:.85rem; font-weight:700; color:var(--muted); }
+  .series-badge { background:rgba(99,102,241,.18); border:1px solid rgba(99,102,241,.5); color:#a5b4fc;
+    font-size:.72rem; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; display:none; }
+  .icon-btn { background:var(--sf2); border:1px solid var(--bdr); color:var(--muted);
+    width:28px; height:28px; border-radius:6px; cursor:pointer; font-size:.8rem;
+    display:flex; align-items:center; justify-content:center; }
+  .icon-btn:hover { background:var(--bdr); color:var(--text); }
+  .hd-right { margin-left:auto; display:flex; align-items:center; gap:8px; }
+  .room-tag { font-size:.7rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .leave-link { font-size:.7rem; color:var(--muted); text-decoration:underline; cursor:pointer; }
+  .leave-link:hover { color:var(--text); }
+  .sync-badge { padding:3px 8px; border-radius:20px; font-size:.63rem; font-weight:700; border:1px solid transparent; white-space:nowrap; }
+  .sync-badge.offline    { background:#111128; color:#475569; border-color:#1e1e40; }
+  .sync-badge.connecting { background:#111128; color:#818cf8; border-color:#3730a3; }
+  .sync-badge.connected  { background:#052e16; color:#4ade80; border-color:#166534; }
+  .sync-badge.error      { background:#2d0f0f; color:#f87171; border-color:#7f1d1d; }
+
+  /* ── 大時間顯示（沒有開始/暫停/重置按鈕，純顯示） ── */
+  .timer-bar { flex-shrink:0; background:var(--sf2); border-bottom:1px solid var(--bdr);
+    padding:10px 12px; display:flex; align-items:center; justify-content:center; }
+  #timerDisplay { font-size:clamp(2.8rem,10vw,6rem); font-weight:900;
+    font-variant-numeric:tabular-nums; letter-spacing:3px; color:var(--text);
+    text-align:center; transition:color .3s,border-color .3s;
+    background:var(--sf); border:1px solid var(--bdr); border-radius:14px; padding:4px 34px; }
+  #timerDisplay.warn   { color:var(--gold); border-color:#78350f; }
+  #timerDisplay.danger { color:#f87171; border-color:#7f1d1d; animation:pulse .8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+  /* ── SCOREBOARD（跟計分板.html同一套排版/LED點陣，只是這裡完全唯讀） ── */
+  .scoreboard { flex:1; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr); align-items:center; padding:10px 10px 16px; gap:0; min-height:0; }
+
+  .team-panel { display:flex; flex-direction:row; align-items:stretch;
+    gap:4px; border-radius:16px; padding:10px 8px; height:100%; }
+  .blue-panel { background:var(--blue-d); }
+  .red-panel  { background:var(--red-d); }
+  .team-main { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:space-between; }
+  .score-center { flex-shrink:0; display:flex; flex-direction:column; align-items:center; width:100%; }
+
+  .team-name { font-size:clamp(1.6rem,4.6vw,3.4rem); font-weight:900; letter-spacing:4px; margin-bottom:8px; flex-shrink:0; }
+  .blue-panel .team-name { color:var(--blue-b); }
+  .red-panel  .team-name { color:var(--red-b); }
+
+  .dot-matrix { display:flex; align-items:center; justify-content:center; gap:calc(var(--dot-size)*.9); }
+  .dot-digit { display:grid; grid-template-columns:repeat(8,var(--dot-size));
+    grid-template-rows:repeat(13,var(--dot-size)); gap:calc(var(--dot-size)*.35); }
+  .dot { width:var(--dot-size); height:var(--dot-size); border-radius:2px; background:rgba(255,255,255,.08); }
+  .dot.on { background:#fff; }
+
+  .calc-band { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:3px;
+    background:rgba(0,0,0,.25); border-radius:12px; padding:5px;
+    border:1px solid rgba(255,255,255,.08);
+    width:100%; flex:1; min-height:0; --dot-size:5px; }
+  .calc-cell { display:flex; flex-direction:column; align-items:center; justify-content:center;
+    border-radius:8px; padding:4px 2px; min-width:0; overflow:hidden; }
+  .cc-goal     { grid-column:1; grid-row:1 / span 2; background:rgba(96,165,250,.2);  border:1px solid rgba(96,165,250,.4); }
+  .cc-foul     { background:rgba(251,146,60,.18); border:1px solid rgba(251,146,60,.4); }
+  .cc-foul-atk { grid-column:2; grid-row:1; }
+  .cc-foul-def { grid-column:2; grid-row:2; }
+  .calc-cell .cv { display:inline-flex; transition:transform .12s; }
+  .calc-cell .cv.pop { transform:scale(1.35); }
+  .calc-cell .cl { font-size:clamp(.9rem,2.3vw,1.3rem); font-weight:900; color:#fff;
+    letter-spacing:.5px; margin-top:6px; white-space:nowrap; text-align:center; }
+
+  .vs { font-size:clamp(1.8rem,5vw,4rem); font-weight:900; color:#1a1a38; padding:0 6px; align-self:center; }
+
+  /* 紅藍位置對調：只換排列順序（CSS order），完全不動文字本身，
+     這樣觀眾這台螢幕才能獨立設定成跟計分者那邊相反、又不會讓文字變成鏡像看不懂 */
+  body.swap-teams .scoreboard .blue-panel { order:3; }
+  body.swap-teams .scoreboard .vs         { order:2; }
+  body.swap-teams .scoreboard .red-panel  { order:1; }
+
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(12px);
+    background:#1e293b; color:var(--text); padding:10px 18px; border-radius:9px;
+    font-size:.82rem; opacity:0; transition:all .25s; pointer-events:none;
+    border:1px solid #334155; z-index:200; max-width:92vw; text-align:center; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* 用一般排版流程（不是position:fixed覆蓋），避免蓋住event-title-bar造成文字疊在一起——
+     顯示時會把下面的內容往下推一點，而不是蓋在上面 */
+  .fullscreen-hint { flex-shrink:0;
+    background:#fbbf24; color:#1a1208; font-weight:800; font-size:clamp(.85rem,2vw,1.1rem);
+    text-align:center; padding:12px; cursor:pointer; display:none;
+    animation:fsHintPulse 1.6s ease-in-out infinite; }
+  .fullscreen-hint.show { display:block; }
+  @keyframes fsHintPulse { 0%,100%{opacity:1;} 50%{opacity:.75;} }
+
+  /* ── 結算／送出比分跳窗：跟計分板.html那邊開關同步（透過獨立的games/{id}/popup路徑），
+     這裡是唯讀版本，沒有確認/取消按鈕，操作端關掉時這裡也會跟著關掉 ── */
+  .popup-overlay { position:fixed; inset:0; background:rgba(0,0,0,.72);
+    display:flex; align-items:center; justify-content:center;
+    z-index:300; opacity:0; pointer-events:none; transition:opacity .25s; }
+  .popup-overlay.open { opacity:1; pointer-events:auto; }
+  .popup-box { background:var(--sf); border:1px solid var(--bdr); border-radius:20px;
+    width:82vw; max-width:1100px; padding:40px; display:flex; flex-direction:column;
+    align-items:center; text-align:center; gap:24px; }
+  .popup-title { font-size:clamp(1.4rem,3.4vw,2.3rem); font-weight:900; color:var(--text); }
+  .popup-row { display:flex; align-items:center; justify-content:center; gap:5vw; }
+  .popup-team { display:flex; flex-direction:column; align-items:center; gap:10px;
+    flex:1 1 0; min-width:0; } /* 兩隊各佔一半寬度、可被壓縮，隊名才有明確的可用寬度去量測縮放 */
+  /* 隊名要白色、比公式再大一點，遠處/大螢幕才看得清楚是哪一隊（跟計分板.html的跳窗一致）。
+     強制不換行，太長的隊名改由JS量測後自動縮小字級，不要在名稱中間硬斷行 */
+  .popup-name { font-size:clamp(1.5rem,3.6vw,2.7rem); font-weight:900; color:#fff;
+    width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .popup-formula { font-size:clamp(1.05rem,2.4vw,1.7rem); font-weight:800; color:#fff;
+    font-variant-numeric:tabular-nums; letter-spacing:.3px; }
+  .popup-num { font-size:clamp(4rem,18vw,10rem); font-weight:900; color:var(--text);
+    font-variant-numeric:tabular-nums; line-height:1; }
+  .popup-sep { font-size:clamp(2.5rem,7vw,5rem); color:var(--muted); font-weight:900; }
+  /* 勝負標示：贏的那隊比分轉金色並在下方標「勝」；同分則兩邊都標「平手」。
+     輸的一隊不調暗，隊名一樣維持白色好辨識 */
+  .popup-result { min-height:1.3em; font-size:clamp(1.15rem,2.9vw,2.1rem); font-weight:900;
+    color:var(--gold); letter-spacing:3px; }
+  .popup-team.win .popup-num { color:var(--gold); text-shadow:0 0 26px rgba(251,191,36,.45); }
+
+  /* ── 手機直向提示 ──
+     藍紅兩隊左右並排的版面，手機直著拿時每隊只分到一半寬度，比分會被擠到看不清楚。
+     直向時蓋一層提示請使用者轉成橫向；桌機視窗拉很窄也可能觸發，所以留一個可以關掉。
+     （跟計分板.html同一套做法） */
+  .rotate-hint { display:none; position:fixed; inset:0; z-index:900;
+    background:#0b1020; color:var(--text);
+    flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:28px; text-align:center; }
+  .rotate-hint .rh-icon { width:76px; height:120px; border:4px solid var(--text); border-radius:12px;
+    animation:rhTurn 2s ease-in-out infinite; }
+  @keyframes rhTurn { 0%,35%{transform:rotate(0deg);} 60%,100%{transform:rotate(-90deg);} }
+  .rotate-hint .rh-title { font-size:1.35rem; font-weight:900; letter-spacing:1px; }
+  .rotate-hint .rh-text { font-size:.9rem; color:var(--muted); line-height:1.7; max-width:17em; }
+  .rotate-hint .rh-skip { margin-top:4px; background:transparent; border:1px solid var(--bdr);
+    color:var(--muted); padding:9px 18px; border-radius:9px; font-size:.82rem; font-weight:700; cursor:pointer; }
+  @media (orientation:portrait) and (max-width:820px){
+    body:not(.rotate-ok) .rotate-hint { display:flex; }
+  }
+</style>
+</head>
+<body>
+
+<div class="rotate-hint" id="rotateHint">
+  <div class="rh-icon"></div>
+  <div class="rh-title">請將手機轉為橫向</div>
+  <div class="rh-text">比分是藍隊／紅隊左右並排顯示，橫向才看得清楚。</div>
+  <button class="rh-skip" onclick="document.body.classList.add('rotate-ok')">仍要直向使用</button>
+</div>
+
+<div class="fullscreen-hint" id="fullscreenHint" onclick="toggleFullscreen()">點這裡進入全螢幕 ⛶</div>
+
+<!-- ── 加入房間 ── -->
+<div id="joinScreen">
+  <div class="join-card">
+    <div class="join-title">觀眾計分板</div>
+    <div class="join-sub">輸入計分板畫面上顯示的房間碼，這台螢幕就會即時同步比分（純顯示，不能操作計分）</div>
+    <input class="join-input" id="joinInput" maxlength="30" placeholder="房間碼"
+      oninput="this.value=this.value.toUpperCase()"
+      onkeydown="if(event.key==='Enter') joinRoom()">
+    <button class="join-btn" onclick="joinRoom()">開始顯示</button>
+    <div class="join-hint">房間碼可以在計分板畫面左下角「房間碼」或分享／加入視窗裡找到</div>
+  </div>
+</div>
+
+<!-- ── 主顯示畫面 ── -->
+<div id="displayScreen">
+
+  <div class="event-title-bar" id="eventTitleBar">
+    <span id="eventTitleText"></span>
+  </div>
+
+  <header>
+    <div class="hd-title">2026 RoboRAVE Hsinchu Rally</div>
+    <div id="periodDisplay">A 賽場</div>
+    <div id="seriesBadge" class="series-badge"></div>
+    <div class="hd-right">
+      <button class="icon-btn" onclick="toggleFullscreen()" title="全螢幕">⛶</button>
+      <button class="icon-btn" onclick="toggleSwapSides()" title="紅藍位置對調（只影響這台螢幕）">⇄</button>
+      <span class="room-tag" id="roomCodeText"></span>
+      <span class="leave-link" onclick="leaveRoom()">更換房間</span>
+      <span id="syncBadge" class="sync-badge connecting">連線中...</span>
+    </div>
+  </header>
+
+  <div class="timer-bar">
+    <div id="timerDisplay">03:00</div>
+  </div>
+
+  <div class="scoreboard">
+    <div class="team-panel blue-panel">
+      <div class="team-main">
+        <div class="score-center">
+          <div class="team-name" id="scoreTeamA">藍隊</div>
+        </div>
+        <div class="calc-band">
+          <div class="calc-cell cc-goal">
+            <div class="cv" id="fba1">0</div>
+            <div class="cl">得分</div>
+          </div>
+          <div class="calc-cell cc-foul cc-foul-atk">
+            <div class="cv" id="fba2">0</div>
+            <div class="cl">進攻違規</div>
+          </div>
+          <div class="calc-cell cc-foul cc-foul-def">
+            <div class="cv" id="fba3">0</div>
+            <div class="cl">防守違規</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vs">:</div>
+
+    <div class="team-panel red-panel">
+      <div class="team-main">
+        <div class="score-center">
+          <div class="team-name" id="scoreTeamB">紅隊</div>
+        </div>
+        <div class="calc-band">
+          <div class="calc-cell cc-goal">
+            <div class="cv" id="fbb1">0</div>
+            <div class="cl">得分</div>
+          </div>
+          <div class="calc-cell cc-foul cc-foul-atk">
+            <div class="cv" id="fbb2">0</div>
+            <div class="cl">進攻違規</div>
+          </div>
+          <div class="calc-cell cc-foul cc-foul-def">
+            <div class="cv" id="fbb3">0</div>
+            <div class="cl">防守違規</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結算／送出比分：跟計分板.html同步開關，唯讀（沒有確認/取消按鈕） -->
+  <div class="popup-overlay" id="popupOverlay">
+    <div class="popup-box">
+      <div class="popup-title" id="popupTitle">本局結算</div>
+      <div class="popup-row">
+        <div class="popup-team" id="popTeamA">
+          <div class="popup-name" id="popNameA">藍隊</div>
+          <div class="popup-formula" id="popFormulaA">0 − 0 − 0</div>
+          <div class="popup-num" id="popScoreA">0</div>
+          <div class="popup-result" id="popResultA"></div>
+        </div>
+        <div class="popup-sep">：</div>
+        <div class="popup-team" id="popTeamB">
+          <div class="popup-name" id="popNameB">紅隊</div>
+          <div class="popup-formula" id="popFormulaB">0 − 0 − 0</div>
+          <div class="popup-num" id="popScoreB">0</div>
+          <div class="popup-result" id="popResultB"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- #displayScreen -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── 房間碼／URL 參數 ── */
+const params = new URLSearchParams(location.search);
+let gameId = params.get('game') || '';
+const tourneySeriesGame = parseInt(params.get('seriesGame')) || null;
+const tourneySeriesScore = params.get('seriesScore') || null;
+
+/* ── STATE（跟計分板.html的S同一種形狀，靠Firebase games/{gameId}/state同步過來，這裡完全唯讀） ── */
+const S = { a1:0,a2:0,a3:0,b1:0,b2:0,b3:0,period:1,
+            timerSec:180,timerRunning:false,timerStartAt:null,timerDuration:180,
+            teamA:'',teamB:'',eventTitle:'' };
+let popupState = null; // 獨立監聽games/{id}/popup，跟一般比分/計時器state分開，不會被routine更新覆蓋掉
+
+function teamLabel(side){
+  const prefix = side==='a' ? '藍隊' : '紅隊';
+  const suffix = side==='a' ? S.teamA : S.teamB;
+  return suffix ? prefix+'｜'+suffix : prefix;
+}
+
+/* ── 紅藍位置對調：純本機顯示偏好，跟計分板.html各自獨立存一份（key不同），
+   這台螢幕要跟操作端相反排列時，直接按這顆鈕就好，不用鏡像整個畫面 ── */
+function toggleSwapSides(){
+  const on = document.body.classList.toggle('swap-teams');
+  try{ localStorage.setItem('ds_swap_teams_audience', on ? '1' : '0'); }catch(e){}
+}
+try{ if(localStorage.getItem('ds_swap_teams_audience')==='1') document.body.classList.add('swap-teams'); }catch(e){}
+
+/* ── 全螢幕（外接螢幕用）：全螢幕API規定一定要由使用者在這個視窗裡實際點擊才會生效，
+   所以沒辦法從計分板.html那邊開新視窗時直接自動觸發，只能在這裡放按鈕讓人點 ── */
+function toggleFullscreen(){
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().catch(()=>{
+      toast('無法自動全螢幕，請按瀏覽器內建的全螢幕鍵（例如 F11）');
+    });
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+/* ── TOAST ── */
+let _tt=null;
+function toast(msg){
+  const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),3500);
+}
+
+/* ── 畫面切換 ── */
+function showJoinScreen(){
+  document.getElementById('joinScreen').style.display = 'flex';
+  document.getElementById('displayScreen').style.display = 'none';
+}
+function showDisplayScreen(){
+  document.getElementById('joinScreen').style.display = 'none';
+  document.getElementById('displayScreen').style.display = 'flex';
+  document.getElementById('roomCodeText').textContent = '房間碼 '+gameId;
+  if(tourneySeriesGame){
+    const badge = document.getElementById('seriesBadge');
+    badge.style.display = '';
+    badge.textContent = '系列賽 第'+tourneySeriesGame+'局' + (tourneySeriesScore ? '（目前 '+tourneySeriesScore+'）' : '');
+  }
+  initFirebase();
+  updateDotSize();
+  requestFullscreenBestEffort();
+}
+
+/* 沒辦法用程式強制自動全螢幕——瀏覽器安全限制：全螢幕API一定要伴隨這個視窗裡「真正的
+   使用者點擊」才會生效，從別的視窗開新視窗不算數，這點沒有繞過的方法。
+   退而求其次：先試著自動請求一次（某些瀏覽器/情境可能直接成功），失敗的話跳出一個
+   很明顯、點了就會消失的提示條，不要默默指望使用者剛好點到畫面上才會觸發。
+   真的要完全零點擊自動全螢幕，只能靠瀏覽器本身的kiosk模式啟動（作業系統層級設定，
+   跟這個網頁本身無關）——如果外接螢幕是固定用同一台裝置，這個更適合，可以再問我怎麼設定。 */
+function requestFullscreenBestEffort(){
+  if(document.fullscreenElement) return;
+  document.documentElement.requestFullscreen().catch(()=>{
+    document.getElementById('fullscreenHint').classList.add('show');
+  });
+}
+document.addEventListener('fullscreenchange', ()=>{
+  document.getElementById('fullscreenHint').classList.remove('show');
+});
+function joinRoom(){
+  const code = document.getElementById('joinInput').value.trim().toUpperCase();
+  if(code.length < 4){ toast('請輸入正確的房間碼'); return; }
+  gameId = code;
+  const u = new URL(location.href); u.searchParams.set('game', gameId); history.replaceState({},'',u);
+  showDisplayScreen();
+}
+function leaveRoom(){
+  if(_stateRef){ _stateRef.off(); _stateRef = null; }
+  if(_db && gameId){ _db.ref('games/'+gameId+'/popup').off(); }
+  popupState = null; _lastPopupKey = null;
+  gameId = '';
+  const u = new URL(location.href); u.searchParams.delete('game'); history.replaceState({},'',u);
+  document.getElementById('joinInput').value = '';
+  showJoinScreen();
+}
+
+/* ── LED DOT-MATRIX DIGITS（跟計分板.html同一套，8x13直條式7段顯示）── */
+const DOT_COLS = 8, DOT_ROWS = 13;
+const SEG_DEFS = {
+  0:'ABCDEF', 1:'BC', 2:'ABGED', 3:'ABGCD', 4:'FGBC',
+  5:'AFGCD', 6:'AFGECD', 7:'ABC', 8:'ABCDEFG', 9:'ABCDFG'
+};
+function buildDotFont(){
+  const font = {};
+  for(const d in SEG_DEFS){
+    const on = new Set(SEG_DEFS[d]);
+    const grid = Array.from({length:DOT_ROWS}, () => Array(DOT_COLS).fill(0));
+    const fill = (r0,r1,c0,c1) => { for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++) grid[r][c]=1; };
+    if(d === '1'){
+      fill(0, DOT_ROWS-1, 6, 7);
+    } else if(d === '7'){
+      fill(0,1,0,7);
+      fill(0, DOT_ROWS-1, 6, 7);
+    } else if(d === '4'){
+      fill(0, 6, 0, 1);
+      fill(6, 6, 0, 7);
+      fill(0, DOT_ROWS-1, 6, 7);
+    } else {
+      if(on.has('A')) fill(0,1,0,7);
+      if(on.has('G')) fill(6,6,0,7);
+      if(on.has('D')) fill(11,12,0,7);
+      if(on.has('F')) fill(2,5,0,1);
+      if(on.has('B')) fill(2,5,6,7);
+      if(on.has('E')) fill(7,10,0,1);
+      if(on.has('C')) fill(7,10,6,7);
+    }
+    font[d] = grid.map(row => row.join(''));
+  }
+  return font;
+}
+const DOT_FONT = buildDotFont();
+function buildDotDigitEl(){
+  const digitEl = document.createElement('div');
+  digitEl.className = 'dot-digit';
+  for(let i=0;i<DOT_ROWS*DOT_COLS;i++){
+    digitEl.appendChild(document.createElement('span')).className = 'dot';
+  }
+  return digitEl;
+}
+function applyDigitPattern(digitEl, ch){
+  const pattern = DOT_FONT[ch] || DOT_FONT['0'];
+  const dots = digitEl.children;
+  let i = 0;
+  for(let r=0;r<DOT_ROWS;r++){
+    const row = pattern[r];
+    for(let c=0;c<DOT_COLS;c++){
+      dots[i++].classList.toggle('on', row[c]==='1');
+    }
+  }
+}
+function renderDotMatrix(container, num){
+  const str = String(num);
+  const prevStr = container.__lastStr;
+  let digitEls = container.__digitEls;
+  if(!digitEls || !prevStr || prevStr.length !== str.length){
+    container.innerHTML = '';
+    digitEls = [];
+    for(let i=0;i<str.length;i++){
+      const digitEl = buildDotDigitEl();
+      applyDigitPattern(digitEl, str[i]);
+      container.appendChild(digitEl);
+      digitEls.push(digitEl);
+    }
+    container.__digitEls = digitEls;
+  } else {
+    for(let i=0;i<str.length;i++){
+      if(str[i] !== prevStr[i]) applyDigitPattern(digitEls[i], str[i]);
+    }
+  }
+  container.__lastStr = str;
+}
+function updateDotSize(){
+  document.querySelectorAll('.calc-band').forEach(band=>{
+    const foulCell = band.querySelector('.cc-foul');
+    const label = foulCell && foulCell.querySelector('.cl');
+    if(!foulCell || !label) return;
+    const cellRect = foulCell.getBoundingClientRect();
+    const labelRect = label.getBoundingClientRect();
+    const cs = getComputedStyle(foulCell);
+    const labelCs = getComputedStyle(label);
+    const padV = (parseFloat(cs.paddingTop)||0) + (parseFloat(cs.paddingBottom)||0);
+    const padH = (parseFloat(cs.paddingLeft)||0) + (parseFloat(cs.paddingRight)||0);
+    const labelGap = parseFloat(labelCs.marginTop)||0;
+    const availH = cellRect.height - padV - labelRect.height - labelGap;
+    const availW = cellRect.width - padH;
+    if(availH <= 0 || availW <= 0) return;
+    const byHeight = availH / 17.2;
+    const byWidth  = availW / 21.8;
+    const size = Math.max(2, Math.min(byHeight, byWidth) * 0.94);
+    band.style.setProperty('--dot-size', size.toFixed(2) + 'px');
+  });
+}
+if(window.ResizeObserver){
+  const _dotSizeRO = new ResizeObserver(updateDotSize);
+  document.querySelectorAll('.calc-band').forEach(band=>_dotSizeRO.observe(band));
+} else {
+  window.addEventListener('resize', updateDotSize);
+}
+
+let _lastCalc = {};
+function pop(id){
+  const el=document.getElementById(id);
+  el.classList.add('pop'); setTimeout(()=>el.classList.remove('pop'),180);
+}
+function setCalcCell(id, val){
+  const el = document.getElementById(id);
+  if(_lastCalc[id] !== val){
+    let dm = el.__dotMatrixEl;
+    if(!dm){
+      el.innerHTML = '';
+      dm = document.createElement('div');
+      dm.className = 'dot-matrix';
+      el.appendChild(dm);
+      el.__dotMatrixEl = dm;
+    }
+    renderDotMatrix(dm, val);
+    if(_lastCalc[id] !== undefined) pop(id); // 第一次套值不用跳動，改變才要
+    _lastCalc[id] = val;
+  }
+}
+
+/* ── 計時器（純顯示：本地每0.5秒重算一次剩餘秒數，動畫看起來跟計分板一樣順，
+   但完全沒有開始/暫停/重置的操作能力） ── */
+let timerInterval = null;
+function calcRem(){
+  if(!S.timerRunning || !S.timerStartAt) return S.timerSec;
+  return Math.max(0, S.timerSec - Math.floor((Date.now()-S.timerStartAt)/1000));
+}
+function startTick(){
+  stopTick();
+  timerInterval = setInterval(renderTimer, 500);
+}
+function stopTick(){ if(timerInterval){ clearInterval(timerInterval); timerInterval=null; } }
+function renderTimer(){
+  const rem = calcRem();
+  const el = document.getElementById('timerDisplay');
+  el.textContent = String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');
+  el.className = rem<=10?'danger':rem<=30?'warn':'';
+}
+
+/* ── RENDER ── */
+function render(){
+  setCalcCell('fba1', S.a1); setCalcCell('fba2', S.a2); setCalcCell('fba3', S.a3);
+  setCalcCell('fbb1', S.b1); setCalcCell('fbb2', S.b2); setCalcCell('fbb3', S.b3);
+
+  const lbls=['A 賽場','B 賽場','C 賽場','D 賽場'];
+  document.getElementById('periodDisplay').textContent = lbls[S.period-1]||S.period+' 賽場';
+  document.getElementById('scoreTeamA').textContent = teamLabel('a');
+  document.getElementById('scoreTeamB').textContent = teamLabel('b');
+
+  document.getElementById('eventTitleText').textContent = S.eventTitle || '';
+  document.getElementById('eventTitleBar').style.display = S.eventTitle ? 'block' : 'none';
+
+  renderTimer();
+}
+
+/* ── Firebase（唯讀：只監聽games/{gameId}/state，從不寫入） ── */
+let _db, _stateRef;
+let _gotData = false;
+function setSyncBadge(s){
+  const el=document.getElementById('syncBadge');
+  if(!el) return;
+  const m={
+    connecting:['連線中...','connecting'],
+    connected: ['已同步','connected'],
+    offline:   ['離線','offline'],
+    error:     ['連線失敗','error']
+  };
+  const [t,c]=m[s]||m.offline;
+  el.textContent = t;
+  el.className='sync-badge '+c;
+}
+function applyRemote(data){
+  if(!data) return;
+  try{
+    const wasRunning = S.timerRunning;
+    if(data.a1 !== undefined) S.a1 = data.a1;
+    if(data.a2 !== undefined) S.a2 = data.a2;
+    if(data.a3 !== undefined) S.a3 = data.a3;
+    if(data.b1 !== undefined) S.b1 = data.b1;
+    if(data.b2 !== undefined) S.b2 = data.b2;
+    if(data.b3 !== undefined) S.b3 = data.b3;
+    if(data.period !== undefined) S.period = data.period;
+    if(data.timerSec !== undefined) S.timerSec = data.timerSec;
+    if(data.timerRunning !== undefined) S.timerRunning = data.timerRunning;
+    S.timerStartAt = data.timerStartAt || null;
+    if(data.timerDuration !== undefined) S.timerDuration = data.timerDuration;
+    if(data.teamA !== undefined) S.teamA = data.teamA;
+    if(data.teamB !== undefined) S.teamB = data.teamB;
+    if(data.eventTitle !== undefined) S.eventTitle = data.eventTitle;
+
+    if(S.timerRunning && !wasRunning) startTick();
+    else if(!S.timerRunning && wasRunning) stopTick();
+    else if(S.timerRunning){ stopTick(); startTick(); }
+
+    render();
+  }catch(e){ console.error('[applyRemote]', e); }
+}
+/* 結算／送出比分跳窗：獨立監聽games/{id}/popup（跟一般state分開路徑，見計分板.html那邊的說明，
+   避免被routine的分數/計時器更新覆蓋掉），計分板那邊開關時這裡跟著同步顯示，唯讀沒有按鈕 */
+function applyPopup(data){
+  popupState = data || null;
+  handlePopup();
+}
+let _lastPopupKey = null;
+/* 隊名太長時自動縮小字級塞進欄寬，不要在名稱中間硬斷行或被截掉。
+   用實際量測（scrollWidth vs clientWidth）一步步縮，比用字數猜準；
+   縮到原本的45%還是放不下就不再縮。必須在跳窗.open之後才呼叫，元素要先有版面寬度才量得到。*/
+function fitNameToWidth(el){
+  if(!el) return;
+  el.style.fontSize = ''; // 先還原成CSS原本的大小，避免沿用上一場縮過的字級
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  if(!base || !el.clientWidth) return;
+  const step = base * 0.05, min = base * 0.45;
+  let size = base;
+  while(el.scrollWidth > el.clientWidth && size > min){
+    size -= step;
+    el.style.fontSize = size + 'px';
+  }
+}
+function handlePopup(){
+  const key = popupState ? (popupState.type+':'+popupState.ts) : null;
+  if(key === _lastPopupKey) return; // 值沒變就不用重跑，避免每次比分更新都重新觸發
+  _lastPopupKey = key;
+  const overlay = document.getElementById('popupOverlay');
+  if(!popupState){ overlay.classList.remove('open'); return; }
+
+  /* 隊名和比分優先用跳窗自己帶的快照，不要只靠S——popup和state是分開同步的兩條線，
+     先後順序不保證，這台螢幕剛連上、state還沒同步到的話S會是空的/0，
+     跳窗自己帶資料就不受這個影響。舊格式的popup（沒帶這些欄位）才退回用S */
+  const teamAName = popupState.teamA || teamLabel('a');
+  const teamBName = popupState.teamB || teamLabel('b');
+  const a1 = popupState.a1 ?? S.a1, a2 = popupState.a2 ?? S.a2, a3 = popupState.a3 ?? S.a3;
+  const b1 = popupState.b1 ?? S.b1, b2 = popupState.b2 ?? S.b2, b3 = popupState.b3 ?? S.b3;
+  const aF = a1-a2-a3, bF = b1-b2-b3;
+  document.getElementById('popupTitle').textContent =
+    popupState.type === 'final' ? '⏱ 時間到！本局結算' : '本場比分確認中…';
+  document.getElementById('popNameA').textContent = teamAName;
+  document.getElementById('popNameB').textContent = teamBName;
+  document.getElementById('popFormulaA').textContent = '得分'+a1+' − 進攻犯規'+a2+' − 防守犯規'+a3;
+  document.getElementById('popFormulaB').textContent = '得分'+b1+' − 進攻犯規'+b2+' − 防守犯規'+b3;
+  document.getElementById('popScoreA').textContent = aF;
+  document.getElementById('popScoreB').textContent = bF;
+  /* 勝負由本機用比分自己算，不用另外同步一個欄位（popup已經帶了a1~b3，資料一定夠） */
+  const draw = aF === bF, aWin = aF > bF;
+  document.getElementById('popTeamA').classList.toggle('win', !draw && aWin);
+  document.getElementById('popTeamB').classList.toggle('win', !draw && !aWin);
+  document.getElementById('popResultA').textContent = draw ? '平手' : (aWin ? '勝' : '');
+  document.getElementById('popResultB').textContent = draw ? '平手' : (aWin ? '' : '勝');
+  overlay.classList.add('open');
+  fitNameToWidth(document.getElementById('popNameA'));
+  fitNameToWidth(document.getElementById('popNameB'));
+}
+function initFirebase(){
+  setSyncBadge('connecting');
+  try{
+    const firebaseConfig = {
+      apiKey: "AIzaSyBQ4QyYvy5PGY1hiXZJxV4Dr4gAt2g6l1Y",
+      authDomain: "drone-scoreboard-5231d.firebaseapp.com",
+      databaseURL: "https://drone-scoreboard-5231d-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "drone-scoreboard-5231d",
+      storageBucket: "drone-scoreboard-5231d.firebasestorage.app",
+      messagingSenderId: "881579466304",
+      appId: "1:881579466304:web:d8295a34070557569b49a5"
+    };
+    if(firebase.apps && firebase.apps.length > 0){
+      _db = firebase.app().database();
+    } else {
+      firebase.initializeApp(firebaseConfig);
+      _db = firebase.database();
+    }
+    _stateRef = _db.ref('games/'+gameId+'/state');
+
+    _db.ref('.info/connected').on('value', snap=>{
+      setSyncBadge(snap.val() ? 'connected' : 'offline');
+    });
+
+    _stateRef.on('value', snap=>{
+      _gotData = true;
+      applyRemote(snap.val());
+      setSyncBadge('connected');
+    }, err=>{
+      console.error('[Firebase] 監聽錯誤:', err.code, err.message);
+      setSyncBadge('error');
+    });
+
+    _db.ref('games/'+gameId+'/popup').on('value', snap=>{
+      applyPopup(snap.val());
+    }, err=>{
+      console.error('[Firebase] popup監聽錯誤:', err.code, err.message);
+    });
+
+    setTimeout(()=>{
+      if(!_gotData) toast('找不到這個房間的比分資料，請確認房間碼跟計分板那邊是否一致');
+    }, 6000);
+  }catch(initErr){
+    console.error('[Firebase] 初始化失敗:', initErr);
+    setSyncBadge('error');
+    toast('Firebase 初始化失敗：' + initErr.message);
+  }
+}
+
+/* 跟計分板.html同步關閉：送出比分回賽程管理時，會透過這個channel通知這裡自動關閉分頁
+   （比對gameId，避免不小心關到別場比賽開的視窗）。下一場進計分會自動重新開一個新的。 */
+try{
+  const _closeChannel = new BroadcastChannel('drone-audience-control');
+  _closeChannel.onmessage = (e) => {
+    if(e.data && e.data.type === 'close' && e.data.gameId === gameId){
+      window.close();
+    }
+  };
+}catch(e){ /* 瀏覽器不支援BroadcastChannel就不處理，視窗留給使用者自己關 */ }
+
+/* ── 進場：網址帶房間碼就直接顯示，否則先顯示輸入畫面 ── */
+if(gameId){
+  document.getElementById('joinInput').value = gameId;
+  showDisplayScreen();
+} else {
+  showJoinScreen();
+}
+</script>
+</body>
+</html>
