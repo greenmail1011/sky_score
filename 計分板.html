@@ -1212,7 +1212,9 @@ function tryUnlock(){
 /* ── SCORE ── */
 const EVENT_LABELS = { a1:'藍得分', b1:'紅得分', b3:'紅防守違規', a2:'藍進攻違規', a3:'藍防守違規', b2:'紅進攻違規' };
 function score(key,d){
-  if(!requireAuth()) return;
+  /* 新增違規扣分（a2/a3/b2/b3 的 +1）暫不需密碼；得分與撤銷、減少仍須密碼 */
+  const isFoulAdd = d>0 && (key==='a2'||key==='a3'||key==='b2'||key==='b3');
+  if(!isFoulAdd && !requireAuth()) return;
   const prev=S[key]; S[key]=Math.max(0,prev+d);
   if(S[key]===prev) return;
   if(d>0){
