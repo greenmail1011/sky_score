@@ -1,5 +1,103 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><title>計分板</title>
-<script>location.replace('計分板.html'+location.search);</script>
-<meta http-equiv="refresh" content="0;url=計分板.html">
-</head><body><a href="計分板.html">進入計分板</a></body></html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>計分板｜選擇賽場</title>
+<script>/* 舊連結（帶 ?game=）直接進計分板 */
+if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location.search);</script>
+<style>
+  :root{ --bg:#0b1020; --sf:#151b2e; --bdr:#2a3350; --tx:#e8ecf8; --muted:#8a93b0; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        gap:22px; padding:24px; background:var(--bg); color:var(--tx); font-family:system-ui,"Noto Sans TC",sans-serif; }
+  h1{ margin:0; font-size:clamp(1.4rem,4vw,2.2rem); }
+  .sub{ color:var(--muted); font-size:.95rem; text-align:center; max-width:560px; line-height:1.6; }
+  .msg{ background:#3b1d1d; border:1px solid #7f2a2a; color:#fecaca; padding:10px 16px; border-radius:10px; max-width:560px; text-align:center; display:none; }
+  .courts{ display:flex; gap:20px; flex-wrap:wrap; justify-content:center; width:100%; max-width:760px; }
+  .court{ flex:1 1 280px; display:flex; flex-direction:column; align-items:stretch; gap:8px; }
+  .court button{ font:inherit; font-size:clamp(1.8rem,6vw,3rem); font-weight:800; padding:34px 10px; border-radius:18px;
+        border:2px solid var(--bdr); background:var(--sf); color:var(--tx); cursor:pointer; transition:.15s; }
+  .court button:hover:not(:disabled){ border-color:#6366f1; background:#1c2340; }
+  .court button:disabled{ opacity:.45; cursor:not-allowed; }
+  .court .st{ text-align:center; font-size:.95rem; color:var(--muted); min-height:1.3em; }
+  .court.busy .st{ color:#fca5a5; }
+  .court.free .st{ color:#86efac; }
+  .court .take{ align-self:center; background:none; border:0; border-radius:0; font-weight:400; color:var(--muted); font-size:.8rem; text-decoration:underline; cursor:pointer; padding:2px; display:none; }
+  .court.busy .take{ display:inline; }
+  .test{ color:var(--muted); font-size:.9rem; }
+  .test a{ color:#818cf8; }
+</style></head>
+<body>
+  <h1>選擇賽場</h1>
+  <div class="sub">已有人使用中的賽場無法選擇，避免兩台計分板互相干擾。</div>
+  <div class="msg" id="msg"></div>
+  <div class="courts">
+    <div class="court" id="court-A"><button id="btn-A" disabled>A 賽場</button><div class="st">連線中…</div><button class="take" id="take-A">狀況異常？強制接管</button></div>
+    <div class="court" id="court-B"><button id="btn-B" disabled>B 賽場</button><div class="st">連線中…</div><button class="take" id="take-B">狀況異常？強制接管</button></div>
+  </div>
+  <div class="test">沒有要占用賽場、只是測試？<a href="計分板.html">開啟獨立測試房間</a></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyBQ4QyYvy5PGY1hiXZJxV4Dr4gAt2g6l1Y",
+    authDomain: "drone-scoreboard-5231d.firebaseapp.com",
+    databaseURL: "https://drone-scoreboard-5231d-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "drone-scoreboard-5231d",
+    storageBucket: "drone-scoreboard-5231d.firebasestorage.app",
+    messagingSenderId: "881579466304",
+    appId: "1:881579466304:web:d8295a34070557569b49a5"
+  };
+  /* 賽場資料：games/_config(_test)/courts/{A|B}/{code,lock}。github.io 測試版用獨立位置 */
+  const CFG = /github\.io$/.test(location.hostname) ? 'games/_config_test/courts/' : 'games/_config/courts/';
+  function genId(n){
+    const a = new Uint32Array(n); crypto.getRandomValues(a);
+    return Array.from(a, x=>(x%36).toString(36)).join('').toUpperCase();
+  }
+  const SID = (()=>{ try{ let v = sessionStorage.getItem('ds_sid'); if(!v){ v = genId(12); sessionStorage.setItem('ds_sid', v); } return v; }catch(e){ return genId(12); } })();
+
+  try{
+    const m = sessionStorage.getItem('ds_court_msg');
+    if(m){ const el = document.getElementById('msg'); el.textContent = m; el.style.display = 'block'; sessionStorage.removeItem('ds_court_msg'); }
+  }catch(e){}
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  async function enter(c, takeover){
+    document.querySelectorAll('.court button').forEach(b=>b.disabled = true);
+    try{
+      /* 賽場固定碼：第一次使用時隨機產生並存起來，之後同一賽場永遠用同一組 */
+      const r = await db.ref(CFG+c+'/code').transaction(x=>x || genId(16));
+      const code = r.snapshot.val();
+      location.href = '計分板.html?game='+encodeURIComponent(code)+'&court='+c+(takeover ? '&takeover=1' : '');
+    }catch(e){
+      document.querySelectorAll('.court button').forEach(b=>{ if(!b.classList.contains('take')) b.disabled = false; });
+      const el = document.getElementById('msg'); el.textContent = '無法進入：'+(e.code||e.message); el.style.display = 'block';
+    }
+  }
+  ['A','B'].forEach(c=>{
+    document.getElementById('btn-'+c).onclick = ()=>enter(c, false);
+    document.getElementById('take-'+c).onclick = ()=>{
+      if(confirm(c+' 賽場顯示使用中。\n\n只有在確定原本那台已經關閉或當機時才需要接管；接管後原本那台會被踢出。\n\n確定要強制接管 '+c+' 賽場嗎？')) enter(c, true);
+    };
+  });
+
+  db.ref(CFG).on('value', snap=>{
+    const v = snap.val() || {};
+    ['A','B'].forEach(c=>{
+      const lock = v[c] && v[c].lock;
+      const busy = !!lock && lock.sid !== SID;
+      const mine = !!lock && lock.sid === SID;
+      const box = document.getElementById('court-'+c);
+      box.classList.toggle('busy', busy); box.classList.toggle('free', !busy);
+      document.getElementById('btn-'+c).disabled = busy;
+      const mins = lock && lock.ts ? Math.max(0, Math.round((Date.now()-lock.ts)/60000)) : null;
+      box.querySelector('.st').textContent = busy ? '使用中'+(mins!==null ? '（已 '+mins+' 分鐘）' : '')
+                                           : mine ? '本機剛使用過，可直接進入' : '空閒，可選擇';
+    });
+  }, err=>{
+    const el = document.getElementById('msg'); el.textContent = '無法讀取賽場狀態：'+(err.code||err.message); el.style.display = 'block';
+  });
+  </script>
+</body></html>

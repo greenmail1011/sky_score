@@ -219,6 +219,9 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 防守違規主要靠畫面按鈕輸入（手持器組合鍵不好按、預設關閉）：加寬、加高、加大字 */
     .foul-row .fw-a3, .foul-row .fw-b3 { flex:1.8; }
     /* 連線計分器後：得分交給遙控端，畫面只留進攻／防守違規按鈕 */
+    /* 賽場模式（從首頁選 A／B 賽場進來）：賽場標示固定、醒目，不能用 ◀▶ 改 */
+    body.court-fixed .icon-btn[onclick^="changePeriod"] { display:none; }
+    body.court-fixed #periodDisplay { background:#4f46e5; color:#fff; padding:3px 16px; border-radius:8px; font-weight:800; }
     .score-row { max-height:12px; overflow:hidden; opacity:.45; background:var(--bdr); border-radius:6px;
       transition:max-height .18s ease, opacity .18s ease; }
     .score-row:hover { max-height:240px; opacity:1; background:none; }
@@ -949,14 +952,22 @@ if (!gameId) {
   history.replaceState({},'',u);
 }
 const viewId = viewIdOf(gameId);
-document.getElementById('roomPill').textContent =
-  '房間: '+gameId.slice(0,4)+'…  ｜  點此複製手機觀看連結（唯讀）';
+/* 賽場模式：從首頁（index.html）按 A／B 賽場進來會帶 &court=A|B。
+   同一賽場同一時間只允許一台計分板使用（Firebase 上的 lock），已被占用的賽場在首頁無法選擇，避免互相干擾 */
+const courtKey = (()=>{ const c=(params.get('court')||'').toUpperCase(); return (c==='A'||c==='B') ? c : null; })();
+const courtIdx = courtKey==='B' ? 2 : 1;
+const SID = (()=>{ try{ let v=sessionStorage.getItem('ds_sid'); if(!v){ v=genRoomId(12); sessionStorage.setItem('ds_sid',v); } return v; }catch(e){ return genRoomId(12); } })();
+if(courtKey) document.body.classList.add('court-fixed');
+document.getElementById('roomPill').textContent = courtKey
+  ? courtKey+' 賽場  ｜  點此複製手機觀看連結（唯讀）'
+  : '房間: '+gameId.slice(0,4)+'…  ｜  點此複製手機觀看連結（唯讀）';
 
 /* ── STATE ── */
 const S = { a1:0,a2:0,a3:0,b1:0,b2:0,b3:0,period:1,
             timerSec:180,timerRunning:false,timerStartAt:null,timerDuration:180,
             teamA:'',teamB:'',
             eventTitle:'2026 RoboRAVE 新竹市無人機足球競賽' };
+if(courtKey) S.period = courtIdx;   /* 賽場模式：賽場標示固定，不能用 ◀▶ 改 */
 
 /* ── 賽程表整合（附加參數，不影響既有計分邏輯）──
    若從 賽程表.html 點「▶ 進入計分」進來，網址會帶 tourneyDiv/tourneyMatch/teamA/teamB，
@@ -1194,7 +1205,7 @@ function score(key,d){
   }
   render(); publish();
 }
-function changePeriod(d){ S.period=Math.max(1,S.period+d); render();publish(); }
+function changePeriod(d){ if(courtKey) return; S.period=Math.max(1,S.period+d); render();publish(); }
 
 /* ── 紅藍位置對調（純本機顯示偏好，不同步到其他裝置） ── */
 function toggleSwapSides(){
@@ -1207,7 +1218,7 @@ function resetAll(){
     ? '時間已經到了，這場應該已經打完並送出結果。\n\n重置比分會清掉這場的最終結果，確定要重置嗎？'
     : '確定重置所有比分嗎？';
   if(!confirm(msg)) return;
-  S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.period=1;
+  S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.period=courtIdx;
   resetTimer(true); render();publish(); toast('比分已重置');
 }
 
@@ -1814,6 +1825,42 @@ window.addEventListener('error', ev=>{
 
 const LS_KEY = 'ds_local_' + gameId;
 let _db, _stateRef, _histRef, _popupRef, _titleRef, _viewStateRef, _viewPopupRef;
+
+/* ── 賽場鎖：games/_config(_test)/courts/{A|B}/lock = {sid,ts}。同一賽場同時只允許一台計分板 ── */
+let _courtLock = null;
+function leaveCourt(msg){
+  try{ if(_courtLock) _courtLock.onDisconnect().cancel(); }catch(e){}
+  try{ sessionStorage.setItem('ds_court_msg', msg); }catch(e){}
+  location.replace('index.html');
+}
+function claimCourt(){
+  _courtLock = _db.ref((/github\.io$/.test(location.hostname) ? 'games/_config_test/courts/' : 'games/_config/courts/')+courtKey+'/lock');
+  const mine = ()=>({ sid:SID, ts:Date.now() });
+  const watch = ()=>{
+    _courtLock.onDisconnect().remove();
+    _courtLock.on('value', snap=>{
+      const v = snap.val();
+      if(v && v.sid !== SID){ leaveCourt(courtKey+' 賽場已被其他裝置接管，已回到選擇畫面'); }
+      else if(!v){   /* 斷線重連後鎖被伺服器清掉了：重新占回；占不到就代表被別人先用 */
+        _courtLock.transaction(cur=>cur ? undefined : mine(), (err, ok)=>{
+          if(ok) _courtLock.onDisconnect().remove();
+          else leaveCourt(courtKey+' 賽場已有其他計分板在使用，無法進入');
+        });
+      }
+    });
+  };
+  if(params.get('takeover') === '1'){
+    _courtLock.set(mine()).then(()=>{
+      const u = new URL(location.href); u.searchParams.delete('takeover'); history.replaceState({},'',u);   /* 重新整理時不再重複接管 */
+      watch();
+    });
+  } else {
+    _courtLock.transaction(cur=>(cur && cur.sid !== SID) ? undefined : mine(), (err, ok)=>{
+      if(err || !ok) leaveCourt(courtKey+' 賽場已有其他計分板在使用，為避免干擾無法進入');
+      else watch();
+    });
+  }
+}
 let isOnline = false, _pubTimer = null, _denied = false;
 
 /* 規則被拒時的排查說明（點徽章可看） */
@@ -1922,7 +1969,7 @@ function applyRemote(data){
     if(data.b1 !== undefined) S.b1 = data.b1;
     if(data.b2 !== undefined) S.b2 = data.b2;
     if(data.b3 !== undefined) S.b3 = data.b3;
-    if(data.period !== undefined) S.period = data.period;
+    if(data.period !== undefined) S.period = courtKey ? courtIdx : data.period;
     if(data.timerSec !== undefined) S.timerSec = data.timerSec;
     if(data.timerRunning !== undefined) S.timerRunning = data.timerRunning;
     S.timerStartAt = data.timerStartAt || null;   /* 0 → 還原成 null */
@@ -1966,6 +2013,7 @@ try{
   /* 觀眾碼路徑：比分／彈窗複製一份給觀眾頁讀（觀眾頁只知道這組碼） */
   _viewStateRef = _db.ref('games/'+viewId+'/state');
   _viewPopupRef = _db.ref('games/'+viewId+'/popup');
+  if(courtKey) claimCourt();
   /* 競賽標題：全域一份（所有房間、所有裝置、觀眾頁共用）。github.io 測試版用獨立位置，不動到正式標題 */
   _titleRef = _db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/eventTitle' : 'games/_config/eventTitle');
   _titleRef.on('value', snap=>{
