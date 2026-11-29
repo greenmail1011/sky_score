@@ -299,16 +299,15 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       padding-bottom: calc(5px + env(safe-area-inset-bottom));
       padding-left: calc(8px + env(safe-area-inset-left));
       padding-right: calc(8px + env(safe-area-inset-right));
-      display:flex; align-items:center; gap:5px;
-      overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+      display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .bottom-bar::-webkit-scrollbar { display:none; }
     .room-pill { flex-shrink:0; background:var(--sf); border:1px solid var(--bdr); color:var(--muted);
-      font-size:.6rem; font-family:monospace; padding:5px 9px; border-radius:7px;
+      font-size:.8rem; font-family:monospace; padding:8px 12px; border-radius:8px;
       cursor:pointer; white-space:nowrap; max-width:160px; overflow:hidden; text-overflow:ellipsis;
       transition:border-color .2s; }
     .room-pill:hover { border-color:#4f46e5; color:#818cf8; }
-    .sm-btn { background:var(--sf2); border:1px solid var(--bdr); color:var(--muted);
-      padding:5px 10px; border-radius:6px; cursor:pointer; font-size:.66rem; white-space:nowrap; transition:all .12s; }
+    .sm-btn { background:var(--sf2); border:1px solid var(--bdr); color:var(--text);
+      padding:10px 16px; border-radius:8px; cursor:pointer; font-size:1rem; font-weight:600; white-space:nowrap; transition:all .12s; }
     .sm-btn:hover  { background:var(--bdr); color:var(--text); }
     .sm-btn:active { transform:scale(.93); }
     .sm-btn.danger:hover { background:#2d0f0f; color:#f87171; border-color:#7f1d1d; }
@@ -771,7 +770,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div class="room-pill" id="roomPill" onclick="copyLink()">載入中...</div>
   <button class="sm-btn" onclick="openQrModal()">分享／加入</button>
   <button class="sm-btn audience-btn" onclick="copyAudienceLink()">複製觀眾連結</button>
-  <button class="sm-btn" onclick="recordGame()">存記錄 <span style="font-size:.58rem;opacity:.6;font-family:monospace;">R</span></button>
+  <button class="sm-btn" onclick="recordGame()">存記錄 <span style="font-size:.8rem;opacity:.6;font-family:monospace;">R</span></button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
   <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
