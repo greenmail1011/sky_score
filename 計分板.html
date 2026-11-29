@@ -1247,7 +1247,7 @@ function toggleSwapSides(){
 
 function resetAll(){
   if(!requireAuth()) return;
-  const msg = S.timerSec<=0
+  const msg = (S.timerSec<=0 && tourneyDiv && tourneyMatchId)   /* 沒掛賽程表（如 sky_score 獨立版）只需簡單確認 */
     ? '時間已經到了，這場應該已經打完並送出結果。\n\n重置比分會清掉這場的最終結果，確定要重置嗎？'
     : '確定重置所有比分嗎？';
   if(!confirm(msg)) return;
@@ -1277,7 +1277,10 @@ function pauseTimer(){
 }
 function resetTimer(silent){
   if(!silent && S.timerSec<=0){
-    if(!confirm('時間已經到了，這場應該已經打完並送出結果。\n\n重置時間會讓你可以繼續加分，如果是要打下一場，請改回賽程表重新進入計分。\n\n確定要重置時間嗎？')) return;
+    const m = (tourneyDiv && tourneyMatchId)
+      ? '時間已經到了，這場應該已經打完並送出結果。\n\n重置時間會讓你可以繼續加分，如果是要打下一場，請改回賽程表重新進入計分。\n\n確定要重置時間嗎？'
+      : '確定要重置時間嗎？';
+    if(!confirm(m)) return;
   }
   S.timerSec=S.timerDuration;S.timerRunning=false;S.timerStartAt=null;
   warned30=false;stopTick();renderTimer();if(!silent)publish();
