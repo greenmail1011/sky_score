@@ -222,7 +222,14 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 連線計分器後：得分交給遙控端，畫面只留進攻／防守違規按鈕 */
     /* 賽場模式（從首頁選 A／B 賽場進來）：賽場標示固定、醒目，不能用 ◀▶ 改 */
     body.court-fixed .icon-btn[onclick^="changePeriod"] { display:none; }
-    body.court-fixed #periodDisplay { background:#4f46e5; color:#fff; padding:3px 16px; border-radius:8px; font-weight:800; }
+    /* A／B 賽場標示：大字、整塊上色（A 綠、B 紫，避開藍隊／紅隊的顏色），並在畫面最上緣加一條同色粗線 */
+    body.court-fixed #periodDisplay { font-size:clamp(1.4rem,2.6vw,2.2rem); font-weight:900; letter-spacing:.08em; line-height:1.15;
+      color:#fff; padding:3px 22px; border-radius:12px; min-width:0; }
+    body.court-A #periodDisplay { background:#15803d; box-shadow:0 0 0 3px rgba(74,222,128,.45); }
+    body.court-B #periodDisplay { background:#7e22ce; box-shadow:0 0 0 3px rgba(192,132,252,.45); }
+    body.court-fixed::before { content:''; position:fixed; top:0; left:0; right:0; height:6px; z-index:9999; pointer-events:none; }
+    body.court-A::before { background:#22c55e; }
+    body.court-B::before { background:#a855f7; }
     /* 得分一律用遙控器，網頁上的得分按鈕先整列隱藏；要恢復就刪掉下面這行 */
     .score-row { display:none; }
     .foul-row .fw-a3 .ev-btn, .foul-row .fw-b3 .ev-btn { min-height:84px; padding:14px 4px; }
@@ -957,7 +964,7 @@ const viewId = viewIdOf(gameId);
 const courtKey = (()=>{ const c=(params.get('court')||'').toUpperCase(); return (c==='A'||c==='B') ? c : null; })();
 const courtIdx = courtKey==='B' ? 2 : 1;
 const SID = (()=>{ try{ let v=sessionStorage.getItem('ds_sid'); if(!v){ v=genRoomId(12); sessionStorage.setItem('ds_sid',v); } return v; }catch(e){ return genRoomId(12); } })();
-if(courtKey) document.body.classList.add('court-fixed');
+if(courtKey) document.body.classList.add('court-fixed', 'court-'+courtKey);
 document.getElementById('roomPill').textContent = courtKey
   ? courtKey+' 賽場  ｜  點此複製手機觀看連結（唯讀）'
   : '房間: '+gameId.slice(0,4)+'…  ｜  點此複製手機觀看連結（唯讀）';
@@ -1169,7 +1176,7 @@ function render(){
 
   // 活動大標題（可新增／修改／刪除，留空則整條隱藏）
   document.getElementById('eventTitleText').textContent = S.eventTitle || '';
-  document.title = (S.eventTitle ? S.eventTitle+'｜' : '') + '計分板';  /* 瀏覽器頁籤文字跟著競賽標題 */
+  document.title = (courtKey ? courtKey+' 賽場｜' : '') + (S.eventTitle ? S.eventTitle+'｜' : '') + '計分板';  /* 瀏覽器頁籤文字跟著競賽標題 */
   document.getElementById('eventTitleBar').style.display = S.eventTitle ? 'block' : 'none';
 
   renderTimer(); save();

@@ -18,6 +18,11 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
         border:2px solid var(--bdr); background:var(--sf); color:var(--tx); cursor:pointer; transition:.15s; }
   .court button:hover:not(:disabled){ border-color:#6366f1; background:#1c2340; }
   .court button:disabled{ opacity:.45; cursor:not-allowed; }
+  /* A 綠、B 紫：和計分板、觀眾頁的賽場標示同色 */
+  #btn-A{ border-color:#16a34a; background:#0f2a1a; }
+  #btn-B{ border-color:#9333ea; background:#24123a; }
+  #btn-A:hover:not(:disabled){ background:#14532d !important; border-color:#22c55e !important; }
+  #btn-B:hover:not(:disabled){ background:#3b1d63 !important; border-color:#a855f7 !important; }
   .court .st{ text-align:center; font-size:.95rem; color:var(--muted); min-height:1.3em; }
   .court.busy .st{ color:#fca5a5; }
   .court.free .st{ color:#86efac; }

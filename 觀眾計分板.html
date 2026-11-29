@@ -56,7 +56,12 @@
     padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right));
     display:flex; align-items:center; gap:8px; flex-wrap:wrap; row-gap:5px; }
   .hd-title { font-size:.78rem; font-weight:700; color:#7c8fb5; white-space:nowrap; }
-  #periodDisplay { font-size:.85rem; font-weight:700; color:var(--muted); }
+  /* 賽場標示：大字、整塊上色（A 綠、B 紫），遠看、手機都一眼能分辨 */
+  #periodDisplay { font-size:clamp(1.3rem,4.2vw,2.2rem); font-weight:900; letter-spacing:.06em; line-height:1.15;
+    color:#fff; background:#475569; padding:2px 18px; border-radius:10px; }
+  #periodDisplay.court-1 { background:#15803d; box-shadow:0 0 0 2px rgba(74,222,128,.45); }
+  #periodDisplay.court-2 { background:#7e22ce; box-shadow:0 0 0 2px rgba(192,132,252,.45); }
+  @media (max-height:520px){ #periodDisplay { font-size:1.15rem; padding:1px 12px; } }
   .series-badge { background:rgba(99,102,241,.18); border:1px solid rgba(99,102,241,.5); color:#a5b4fc;
     font-size:.72rem; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; display:none; }
   .icon-btn { background:var(--sf2); border:1px solid var(--bdr); color:var(--muted);
@@ -575,7 +580,9 @@ function render(){
   setCalcCell('fbb1', S.b1); setCalcCell('fbb2', S.b2); setCalcCell('fbb3', S.b3);
 
   const lbls=['A 賽場','B 賽場','C 賽場','D 賽場'];
-  document.getElementById('periodDisplay').textContent = lbls[S.period-1]||S.period+' 賽場';
+  const _pe = document.getElementById('periodDisplay');
+  _pe.textContent = lbls[S.period-1]||S.period+' 賽場';
+  _pe.className = 'court-'+S.period;
   document.getElementById('scoreTeamA').textContent = teamLabel('a');
   document.getElementById('scoreTeamB').textContent = teamLabel('b');
 
