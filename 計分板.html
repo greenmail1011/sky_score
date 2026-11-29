@@ -1182,9 +1182,10 @@ function save(){}
 /* ── PASSWORD LOCK（新設備要變動分數需先輸入密碼 1688，解鎖後記在本機不再詢問） ── */
 const LOCK_PW = '1688';
 const LOCK_KEY = 'ds_authorized';
+const LOCK_ENABLED = false;  /* 目前先全部不需密碼；要恢復密碼改成 true */
 let authorized = localStorage.getItem(LOCK_KEY) === '1';
 function requireAuth(){
-  if(authorized) return true;
+  if(!LOCK_ENABLED || authorized) return true;
   openLockModal();
   return false;
 }
@@ -1212,9 +1213,7 @@ function tryUnlock(){
 /* ── SCORE ── */
 const EVENT_LABELS = { a1:'藍得分', b1:'紅得分', b3:'紅防守違規', a2:'藍進攻違規', a3:'藍防守違規', b2:'紅進攻違規' };
 function score(key,d){
-  /* 新增違規扣分（a2/a3/b2/b3 的 +1）暫不需密碼；得分與撤銷、減少仍須密碼 */
-  const isFoulAdd = d>0 && (key==='a2'||key==='a3'||key==='b2'||key==='b3');
-  if(!isFoulAdd && !requireAuth()) return;
+  if(!requireAuth()) return;
   const prev=S[key]; S[key]=Math.max(0,prev+d);
   if(S[key]===prev) return;
   if(d>0){
