@@ -603,7 +603,6 @@ function applyRemote(data){
     if(data.timerDuration !== undefined) S.timerDuration = data.timerDuration;
     if(data.teamA !== undefined) S.teamA = data.teamA;
     if(data.teamB !== undefined) S.teamB = data.teamB;
-    if(data.eventTitle !== undefined) S.eventTitle = data.eventTitle;
 
     if(S.timerRunning && !wasRunning) startTick();
     else if(!S.timerRunning && wasRunning) stopTick();
@@ -699,6 +698,12 @@ function initFirebase(){
       console.error('[Firebase] 監聽錯誤:', err.code, err.message);
       setSyncBadge('error');
     });
+
+    /* 競賽標題：全域一份，跟計分板共用（github.io 測試版用獨立位置） */
+    _db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/eventTitle' : 'games/_config/eventTitle').on('value', snap=>{
+      const v = snap.val();
+      if(v !== null){ S.eventTitle = v; render(); }
+    }, err=>console.error('[Firebase] 標題監聽錯誤:', err.code, err.message));
 
     _db.ref('games/'+gameId+'/popup').on('value', snap=>{
       applyPopup(snap.val());

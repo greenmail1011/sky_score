@@ -219,7 +219,9 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 防守違規主要靠畫面按鈕輸入（手持器組合鍵不好按、預設關閉）：加寬、加高、加大字 */
     .foul-row .fw-a3, .foul-row .fw-b3 { flex:1.8; }
     /* 連線計分器後：得分交給遙控端，畫面只留進攻／防守違規按鈕 */
-    body.hw-on .score-row { display:none; }
+    body.hw-on .score-row { max-height:12px; overflow:hidden; opacity:.45; background:var(--bdr); border-radius:6px;
+      transition:max-height .18s ease, opacity .18s ease; }
+    body.hw-on .score-row:hover { max-height:240px; opacity:1; background:none; }
     .foul-row .fw-a3 .ev-btn, .foul-row .fw-b3 .ev-btn { min-height:84px; padding:14px 4px; }
     .foul-row .fw-a3 .ev-name, .foul-row .fw-b3 .ev-name { font-size:clamp(1.1rem,3.4vw,1.8rem); }
 
@@ -770,13 +772,10 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div class="room-pill" id="roomPill" onclick="copyLink()">載入中...</div>
   <button class="sm-btn" onclick="openQrModal()">分享／加入</button>
   <button class="sm-btn audience-btn" onclick="copyAudienceLink()">複製觀眾連結</button>
-  <button class="sm-btn" onclick="recordGame()">存記錄 <span style="font-size:.8rem;opacity:.6;font-family:monospace;">R</span></button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
   <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
   <button class="sm-btn" id="simBtn" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
-  <button class="sm-btn" id="foldBtn" onclick="setHwOn(!document.body.classList.contains('hw-on'))" title="收折畫面上的得分按鈕（沒接計分器時模擬連線畫面；連線計分器時會自動收折）">收折得分：關</button>
-  <button class="sm-btn" id="comboBtn" onclick="toggleCombo()" title="手持器「得分＋違規」同時按＝記對方防守違規（備援）">組合鍵：關</button>
   <button class="sm-btn" onclick="openOfflineModal()">斷網說明</button>
   <button class="sm-btn danger" onclick="resetAll()">↺ 重置</button>
 </div>
@@ -787,12 +786,12 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <!-- ── QR MODAL ── -->
 <div class="modal-backdrop" id="qrModal" onclick="closeQrModal(event)">
   <div class="modal-box">
-    <div class="modal-title">加入同一場次</div>
+    <div class="modal-title">手機觀看（唯讀）</div>
 
     <div class="qr-box">
       <div id="qrcode"></div>
       <div class="qr-code-id" id="qrGameId"></div>
-      <div class="qr-hint">掃 QR Code 或輸入房間碼加入同步</div>
+      <div class="qr-hint">掃 QR Code 用手機即時觀看，只能看、不能改分數與時間</div>
     </div>
 
     <div class="modal-section">
@@ -834,7 +833,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     <div class="modal-section">
       <div class="modal-label">方案三 — 歷史記錄暫存</div>
       <div class="modal-body">
-        離線期間按「存記錄」，紀錄會 <b>暫存在本機</b>。
+        離線期間比賽結束時，紀錄會 <b>暫存在本機</b>。
         重新上線後系統會 <b>自動上傳</b> 所有離線期間的記錄，不會遺漏。
       </div>
     </div>
@@ -950,7 +949,7 @@ if (!gameId) {
   history.replaceState({},'',u);
 }
 document.getElementById('roomPill').textContent =
-  '房間碼: '+gameId+'  ｜  複製連結，其他裝置開同一連結即可同步';
+  '房間碼: '+gameId+'  ｜  點此複製手機觀看連結（唯讀）';
 
 /* ── STATE ── */
 const S = { a1:0,a2:0,a3:0,b1:0,b2:0,b3:0,period:1,
@@ -1333,13 +1332,10 @@ document.addEventListener('keydown',e=>{
 let _hwPort=null,_hwReader=null,_hwBuf=[],_hwPrev=null;
 function hwCrc(d){let c=0xffff;for(const b of d){c^=b;for(let i=0;i<8;i++)c=(c&1)?(c>>1)^0xa001:c>>1}return c}
 const HW_WIN=300, _hwPend={a1:[],a2:[],b1:[],b2:[]};
-let HW_COMBO=false; try{ HW_COMBO=localStorage.getItem('hwCombo')==='1'; }catch(e){} // 組合鍵備援，預設關
-/* 收折得分（連線計分器或手動收折）時，得分只由遙控端輸入：鍵盤 W／I 與手把得分鍵一律不加分 */
+const HW_COMBO=false; // 組合鍵備援已停用（防守違規一律用畫面按鈕）
+/* 連線計分器（或模擬）時，得分列自動收折、滑鼠移上去才展開；得分只由遙控端輸入：鍵盤 W／I 與手把得分鍵一律不加分 */
 function hwScoreLocked(){ if(!document.body.classList.contains('hw-on')) return false; toast('得分請在遙控器上按（畫面已收折得分）'); return true; }
-function setHwOn(on){ document.body.classList.toggle('hw-on',on); const b=document.getElementById('foldBtn'); if(b) b.textContent='收折得分：'+(on?'開':'關'); }
-function syncComboBtn(){ const b=document.getElementById('comboBtn'); if(b) b.textContent='組合鍵：'+(HW_COMBO?'開':'關'); }
-function toggleCombo(){ HW_COMBO=!HW_COMBO; try{ localStorage.setItem('hwCombo',HW_COMBO?'1':'0'); }catch(e){} syncComboBtn(); toast('組合鍵（得分＋違規＝記對方防守違規）已'+(HW_COMBO?'開啟':'關閉')); }
-syncComboBtn();
+function setHwOn(on){ document.body.classList.toggle('hw-on',on); }
 function hwUnit(k){ // 得分或進攻違規 +1：組合鍵開啟時，等 HW_WIN 毫秒看同隊另一個是否也 +1；關閉時立即入帳
   if(!HW_COMBO){ score(k,1); return; }
   const o=k[0]+(k[1]==='1'?'2':'1');
@@ -1734,14 +1730,21 @@ function pollGamepad(){
 requestAnimationFrame(pollGamepad);
 
 /* ── COPY LINK ── */
+/* 分享給手機／其他人：一律是唯讀的觀眾頁（只能看，不能改分數與時間） */
+function audienceUrl(){
+  const u = new URL(location.href);
+  u.pathname = u.pathname.replace(/[^/]*$/, '觀眾計分板.html');
+  return u.toString();
+}
 function copyLink(){
+  const link = audienceUrl();
   if(navigator.clipboard){
-    navigator.clipboard.writeText(location.href).then(()=>
-      toast('連結已複製！其他裝置開啟同一連結即可自動同步'));
+    navigator.clipboard.writeText(link).then(()=>
+      toast('觀看連結已複製！手機開啟即可即時觀看（唯讀）'));
   } else {
-    const ta=Object.assign(document.createElement('textarea'),{value:location.href});
+    const ta=Object.assign(document.createElement('textarea'),{value:link});
     document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
-    toast('連結已複製！');
+    toast('觀看連結已複製！');
   }
 }
 /* 觀眾／大螢幕看的畫面：同一個房間碼，只是換一個純顯示、沒有按鈕的檔案，
@@ -1838,7 +1841,7 @@ window.addEventListener('error', ev=>{
 });
 
 const LS_KEY = 'ds_local_' + gameId;
-let _db, _stateRef, _histRef, _popupRef;
+let _db, _stateRef, _histRef, _popupRef, _titleRef;
 let isOnline = false, _pubTimer = null, _denied = false;
 
 /* 規則被拒時的排查說明（點徽章可看） */
@@ -1954,7 +1957,6 @@ function applyRemote(data){
     if(data.timerDuration !== undefined) S.timerDuration = data.timerDuration;
     if(data.teamA !== undefined) S.teamA = data.teamA;
     if(data.teamB !== undefined) S.teamB = data.teamB;
-    if(data.eventTitle !== undefined) S.eventTitle = data.eventTitle;
 
     if(S.timerRunning && !wasRunning) startTick();
     else if(!S.timerRunning && wasRunning) stopTick();
@@ -1989,6 +1991,13 @@ try{
   /* popup獨立一個路徑，跟state分開，這樣一般的分數/計時器publish()（用.set()整包覆蓋state）
      才不會不小心把popup欄位一起洗掉——同房間如果同時開著另一台計分板.html，也不會互相干擾 */
   _popupRef = _db.ref('games/'+gameId+'/popup');
+  /* 競賽標題：全域一份（所有房間、所有裝置、觀眾頁共用）。github.io 測試版用獨立位置，不動到正式標題 */
+  _titleRef = _db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/eventTitle' : 'games/_config/eventTitle');
+  _titleRef.on('value', snap=>{
+    const v = snap.val();
+    if(v === null){ _titleRef.set(S.eventTitle || '').catch(()=>{}); return; }  /* 第一次：把預設標題存成全域標題 */
+    S.eventTitle = v; render();
+  }, err=>console.error('[Firebase] 標題監聽錯誤:', err.code, err.message));
 
   /* 已完成場次的保護：如果是從瀏覽器上一頁／舊連結回到一場「已經送出完成」的計分板，
      先跳警告，避免不小心重置後再送出、靜靜覆蓋掉原本紀錄（三戰兩勝還會連動影響系列賽戰績）。
@@ -2082,7 +2091,7 @@ function openQrModal(){
   const qrEl = document.getElementById('qrcode');
   qrEl.innerHTML = '';
   new QRCode(qrEl, {
-    text: location.href, width:180, height:180,
+    text: audienceUrl(), width:180, height:180,
     colorDark:'#000000', colorLight:'#ffffff', correctLevel: QRCode.CorrectLevel.M
   });
   setTimeout(()=>document.getElementById('roomInput').focus(), 200);
@@ -2123,6 +2132,7 @@ function editEventTitle(){
   if(val===null) return;
   S.eventTitle = val.trim();
   render(); publish();
+  if(_titleRef) _titleRef.set(S.eventTitle).catch(e=>toast('標題同步失敗：'+(e.code||e.message)));
 }
 
 let _teamEditSide = null;
