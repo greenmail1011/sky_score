@@ -774,7 +774,6 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <button class="sm-btn audience-btn" onclick="copyAudienceLink()">複製觀眾連結</button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
   <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
-  <button class="sm-btn" onclick="changePw()" title="修改變動分數所需的密碼（預設 0000）">密碼</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
   <button class="sm-btn" id="simBtn" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
   <button class="sm-btn" onclick="openOfflineModal()">斷網說明</button>
@@ -840,22 +839,6 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     </div>
 
     <button class="modal-close" onclick="closeOfflineModal()">我知道了</button>
-  </div>
-</div>
-
-<!-- ── LOCK MODAL（新設備變動分數需輸入密碼） ── -->
-<div class="modal-backdrop" id="lockModal" onclick="closeLockModal(event)">
-  <div class="modal-box">
-    <div class="modal-title">需要密碼才能變動分數</div>
-    <div class="modal-section">
-      <div class="modal-label">請輸入密碼（同一台裝置只需驗證一次）</div>
-      <div class="room-input-row">
-        <input id="lockPwInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="10"
-          placeholder="密碼" onkeydown="if(event.key==='Enter') tryUnlock()">
-        <button onclick="tryUnlock()">確認</button>
-      </div>
-    </div>
-    <button class="modal-close" onclick="closeLockModal()">取消</button>
   </div>
 </div>
 
@@ -943,14 +926,31 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 /* ── GAME ID ── */
 const params = new URLSearchParams(location.search);
+/* 網址即權限（不用密碼）：
+   - 操作房間碼 gameId：16 碼隨機，只出現在操作者自己的網址，別人猜不到。舊的短代碼網址仍可使用。
+   - 觀眾碼 viewId：由操作碼單向推導，比分會同步複製一份過去；觀眾／手機連結只帶觀眾碼，
+     拿到觀眾連結也推不回操作碼，進不了可操作的計分板。 */
+function genRoomId(n){
+  const a = new Uint32Array(n); (window.crypto||window.msCrypto).getRandomValues(a);
+  return Array.from(a, x=>(x%36).toString(36)).join('').toUpperCase();
+}
+function cyrb53(str, seed){
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for(let i=0, ch; i<str.length; i++){ ch = str.charCodeAt(i); h1 = Math.imul(h1^ch, 2654435761); h2 = Math.imul(h2^ch, 1597334677); }
+  h1 = Math.imul(h1^(h1>>>16), 2246822507) ^ Math.imul(h2^(h2>>>13), 3266489909);
+  h2 = Math.imul(h2^(h2>>>16), 2246822507) ^ Math.imul(h1^(h1>>>13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1>>>0);
+}
+function viewIdOf(id){ return 'V' + (cyrb53('sky-view:'+id,1).toString(36) + cyrb53('sky-view:'+id,2).toString(36)).toUpperCase(); }
 let gameId = params.get('game');
 if (!gameId) {
-  gameId = Math.random().toString(36).slice(2,8).toUpperCase();
+  gameId = genRoomId(16);
   const u = new URL(location.href); u.searchParams.set('game',gameId);
   history.replaceState({},'',u);
 }
+const viewId = viewIdOf(gameId);
 document.getElementById('roomPill').textContent =
-  '房間碼: '+gameId+'  ｜  點此複製手機觀看連結（唯讀）';
+  '房間: '+gameId.slice(0,4)+'…  ｜  點此複製手機觀看連結（唯讀）';
 
 /* ── STATE ── */
 const S = { a1:0,a2:0,a3:0,b1:0,b2:0,b3:0,period:1,
@@ -1180,55 +1180,9 @@ function setCalcCell(id, val){
 }
 function save(){}
 
-/* ── PASSWORD LOCK（變動分數需密碼；預設 0000，可自訂；同一台裝置驗證過一次就不再問，改密碼後各裝置需重新驗證）
-      一打開頁面（或密碼被改掉）就先跳出輸入框，避免等到比賽開始、要加分時才發現需要密碼 ── */
-const LOCK_DEFAULT = '0000';
-const LOCK_KEY = 'ds_auth_pw';   /* 本機記住「驗證時用的密碼」；與舊版 ds_authorized 分開 */
-let lockPw = LOCK_DEFAULT;       /* 全域密碼，由 Firebase games/_config(_test)/lockPw 同步 */
-let _pwRef = null;
-function isAuthed(){ try{ return localStorage.getItem(LOCK_KEY) === lockPw; }catch(e){ return false; } }
-function requireAuth(){
-  if(isAuthed()) return true;
-  openLockModal();
-  return false;
-}
-function changePw(){
-  /* 改密碼一律要先輸入「目前密碼」，不論這台裝置是否已驗證過 */
-  const cur = (prompt('請先輸入目前的密碼', '') || '').trim();
-  if(!cur) return;
-  if(cur !== lockPw){ toast('目前密碼錯誤，未修改'); return; }
-  const v = (prompt('設定新密碼（4～10 位數字）\n改密碼後，其他裝置需用新密碼重新驗證一次', '') || '').trim();
-  if(!v) return;
-  if(!/^\d{4,10}$/.test(v)){ toast('密碼需為 4～10 位數字'); return; }
-  lockPw = v;
-  try{ localStorage.setItem(LOCK_KEY, v); }catch(e){}
-  if(_pwRef) _pwRef.set(v).then(()=>toast('密碼已更新')).catch(e=>toast('密碼同步失敗：'+(e.code||e.message)));
-  else toast('密碼已更新（本機）');
-}
-function openLockModal(){
-  document.getElementById('lockPwInput').value='';
-  document.getElementById('lockModal').classList.add('open');
-  setTimeout(()=>document.getElementById('lockPwInput').focus(),200);
-}
-function closeLockModal(e){
-  if(!e || e.target===document.getElementById('lockModal'))
-    document.getElementById('lockModal').classList.remove('open');
-}
-function tryUnlock(){
-  const v = document.getElementById('lockPwInput').value.trim();
-  if(v===lockPw){
-    try{ localStorage.setItem(LOCK_KEY, lockPw); }catch(e){}
-    closeLockModal();
-    toast('已解鎖，可以變動分數');
-  } else {
-    toast('密碼錯誤');
-  }
-}
-
 /* ── SCORE ── */
 const EVENT_LABELS = { a1:'藍得分', b1:'紅得分', b3:'紅防守違規', a2:'藍進攻違規', a3:'藍防守違規', b2:'紅進攻違規' };
 function score(key,d){
-  if(!requireAuth()) return;
   const prev=S[key]; S[key]=Math.max(0,prev+d);
   if(S[key]===prev) return;
   if(d>0){
@@ -1249,7 +1203,6 @@ function toggleSwapSides(){
 }
 
 function resetAll(){
-  if(!requireAuth()) return;
   const msg = (S.timerSec<=0 && tourneyDiv && tourneyMatchId)   /* 沒掛賽程表（如 sky_score 獨立版）只需簡單確認 */
     ? '時間已經到了，這場應該已經打完並送出結果。\n\n重置比分會清掉這場的最終結果，確定要重置嗎？'
     : '確定重置所有比分嗎？';
@@ -1754,6 +1707,7 @@ requestAnimationFrame(pollGamepad);
 function audienceUrl(){
   const u = new URL(location.href);
   u.pathname = u.pathname.replace(/[^/]*$/, '觀眾計分板.html');
+  u.searchParams.set('game', viewId);   /* 只給觀眾碼，不洩漏操作碼 */
   return u.toString();
 }
 function copyLink(){
@@ -1770,9 +1724,7 @@ function copyLink(){
 /* 觀眾／大螢幕看的畫面：同一個房間碼，只是換一個純顯示、沒有按鈕的檔案，
    純文字排版所以不能整頁鏡像，改用它自己的紅藍位置對調鈕來調整順序即可 */
 async function copyAudienceLink(){
-  const u = new URL(location.href);
-  u.pathname = u.pathname.replace(/[^/]*$/, '觀眾計分板.html');
-  const link = u.toString();
+  const link = audienceUrl();
 
   if(navigator.clipboard){ navigator.clipboard.writeText(link).catch(()=>{}); }
   else {
@@ -1861,7 +1813,7 @@ window.addEventListener('error', ev=>{
 });
 
 const LS_KEY = 'ds_local_' + gameId;
-let _db, _stateRef, _histRef, _popupRef, _titleRef;
+let _db, _stateRef, _histRef, _popupRef, _titleRef, _viewStateRef, _viewPopupRef;
 let isOnline = false, _pubTimer = null, _denied = false;
 
 /* 規則被拒時的排查說明（點徽章可看） */
@@ -2011,6 +1963,9 @@ try{
   /* popup獨立一個路徑，跟state分開，這樣一般的分數/計時器publish()（用.set()整包覆蓋state）
      才不會不小心把popup欄位一起洗掉——同房間如果同時開著另一台計分板.html，也不會互相干擾 */
   _popupRef = _db.ref('games/'+gameId+'/popup');
+  /* 觀眾碼路徑：比分／彈窗複製一份給觀眾頁讀（觀眾頁只知道這組碼） */
+  _viewStateRef = _db.ref('games/'+viewId+'/state');
+  _viewPopupRef = _db.ref('games/'+viewId+'/popup');
   /* 競賽標題：全域一份（所有房間、所有裝置、觀眾頁共用）。github.io 測試版用獨立位置，不動到正式標題 */
   _titleRef = _db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/eventTitle' : 'games/_config/eventTitle');
   _titleRef.on('value', snap=>{
@@ -2018,12 +1973,6 @@ try{
     if(v === null){ _titleRef.set(S.eventTitle || '').catch(()=>{}); return; }  /* 第一次：把預設標題存成全域標題 */
     S.eventTitle = v; render();
   }, err=>console.error('[Firebase] 標題監聽錯誤:', err.code, err.message));
-  /* 密碼：全域一份（同標題的位置規則）；沒設過就用預設 0000。收到密碼後若本機尚未驗證，立刻跳出輸入框 */
-  _pwRef = _db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/lockPw' : 'games/_config/lockPw');
-  _pwRef.on('value', snap=>{
-    const v = snap.val(); lockPw = (typeof v==='string' && v) ? v : LOCK_DEFAULT;
-    if(!isAuthed() && !document.getElementById('lockModal').classList.contains('open')) openLockModal();
-  }, err=>console.error('[Firebase] 密碼監聽錯誤:', err.code, err.message));
 
   /* 已完成場次的保護：如果是從瀏覽器上一頁／舊連結回到一場「已經送出完成」的計分板，
      先跳警告，避免不小心重置後再送出、靜靜覆蓋掉原本紀錄（三戰兩勝還會連動影響系列賽戰績）。
@@ -2065,6 +2014,7 @@ try{
     const data = snap.val();
     applyRemote(data);
     setSyncBadge('connected');
+    if(data && _viewStateRef) _viewStateRef.set(data).catch(()=>{});   /* 同步一份到觀眾碼 */
     /* 補寫隊名：全新場次第一次進來時，賽程表.html的openScoreboard()只寫了
        timerRunning/timerStartAt（見那邊註解），Firebase上還沒有隊名欄位，要等操作端
        這裡真的動一下（開始計時／得分）才會publish()整包帶隊名的資料——觀眾畫面剛連上
@@ -2112,7 +2062,7 @@ setTimeout(()=>{
 let qrGenerated = false;
 function openQrModal(){
   document.getElementById('qrModal').classList.add('open');
-  document.getElementById('qrGameId').textContent = gameId;
+  document.getElementById('qrGameId').textContent = viewId;
   document.getElementById('roomInput').value = '';
   const qrEl = document.getElementById('qrcode');
   qrEl.innerHTML = '';
@@ -2180,6 +2130,7 @@ function closeTeamModal(e){
    同步給觀眾計分板.html跟著開關，計分板本身不理會遠端這個值 */
 function publishPopup(value){
   if(!_popupRef){ console.error('[Firebase] popup同步失敗：_popupRef尚未初始化'); return; }
+  if(_viewPopupRef) _viewPopupRef.set(value).catch(()=>{});
   _popupRef.set(value).catch(err=>{
     console.error('[Firebase] popup同步失敗:', err.code, err.message);
     toast('觀眾畫面同步失敗：' + (err.code||err.message));
