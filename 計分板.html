@@ -81,6 +81,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     #tourneyLinkBtn { position:relative; overflow:hidden; background:rgba(251,191,36,.16); border:1px solid rgba(251,191,36,.75); color:#fbbf24;
       padding:5px 12px; border-radius:6px; cursor:pointer; font-size:.75rem; font-weight:800;
       text-decoration:none; display:inline-flex; align-items:center; gap:4px; transition:all .12s; white-space:nowrap; }
+    body.no-tourney #tourneyLinkBtn { display:none; }
     #tourneyLinkBtn:hover { background:rgba(251,191,36,.3); }
     #tourneyLinkBtn::after { content:''; position:absolute; top:0; left:-150%; width:60%; height:100%;
       background:linear-gradient(120deg,transparent,rgba(255,255,255,.65),transparent);
@@ -981,6 +982,12 @@ const tourneySeriesScore = params.get('seriesScore') || null;
    這裡就不用為了同一件事再問一次（避免連續跳兩次確認視窗，操作起來像閃退）。
    沒有這個參數（例如瀏覽器上一頁／舊連結直接進來，沒經過賽程表）才需要在這裡補問。 */
 const tourneyAck = params.get('ack') === '1';
+/* 沒有賽程管理（沒帶賽程參數，例如 sky_score 獨立版）：隱藏「賽程表」按鈕、標題也不能點（原本會跳「送出比分並返回賽程管理」） */
+if(!(tourneyDiv && tourneyMatchId)){
+  document.body.classList.add('no-tourney');
+  const _hd = document.querySelector('.hd-title');
+  if(_hd){ _hd.removeAttribute('onclick'); _hd.removeAttribute('title'); _hd.style.cursor = 'default'; }
+}
 if(params.get('teamA')) S.teamA = params.get('teamA');
 if(params.get('teamB')) S.teamB = params.get('teamB');
 
