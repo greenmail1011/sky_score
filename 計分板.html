@@ -774,6 +774,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <button class="sm-btn audience-btn" onclick="copyAudienceLink()">複製觀眾連結</button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
   <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
+  <button class="sm-btn" onclick="changePw()" title="修改變動分數所需的密碼（預設 0000）">密碼</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
   <button class="sm-btn" id="simBtn" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
   <button class="sm-btn" onclick="openOfflineModal()">斷網說明</button>
@@ -847,7 +848,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div class="modal-box">
     <div class="modal-title">需要密碼才能變動分數</div>
     <div class="modal-section">
-      <div class="modal-label">請輸入密碼</div>
+      <div class="modal-label">請輸入密碼（同一台裝置只需驗證一次）</div>
       <div class="room-input-row">
         <input id="lockPwInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="10"
           placeholder="密碼" onkeydown="if(event.key==='Enter') tryUnlock()">
@@ -1179,15 +1180,27 @@ function setCalcCell(id, val){
 }
 function save(){}
 
-/* ── PASSWORD LOCK（新設備要變動分數需先輸入密碼 1688，解鎖後記在本機不再詢問） ── */
-const LOCK_PW = '1688';
-const LOCK_KEY = 'ds_authorized';
-const LOCK_ENABLED = false;  /* 目前先全部不需密碼；要恢復密碼改成 true */
-let authorized = localStorage.getItem(LOCK_KEY) === '1';
+/* ── PASSWORD LOCK（變動分數需密碼；預設 0000，可自訂；同一台裝置驗證過一次就不再問，改密碼後各裝置需重新驗證）
+      一打開頁面（或密碼被改掉）就先跳出輸入框，避免等到比賽開始、要加分時才發現需要密碼 ── */
+const LOCK_DEFAULT = '0000';
+const LOCK_KEY = 'ds_auth_pw';   /* 本機記住「驗證時用的密碼」；與舊版 ds_authorized 分開 */
+let lockPw = LOCK_DEFAULT;       /* 全域密碼，由 Firebase games/_config(_test)/lockPw 同步 */
+let _pwRef = null;
+function isAuthed(){ try{ return localStorage.getItem(LOCK_KEY) === lockPw; }catch(e){ return false; } }
 function requireAuth(){
-  if(!LOCK_ENABLED || authorized) return true;
+  if(isAuthed()) return true;
   openLockModal();
   return false;
+}
+function changePw(){
+  if(!requireAuth()) return;
+  const v = (prompt('設定新密碼（4～10 位數字）\n改密碼後，其他裝置需用新密碼重新驗證一次', '') || '').trim();
+  if(!v) return;
+  if(!/^\d{4,10}$/.test(v)){ toast('密碼需為 4～10 位數字'); return; }
+  lockPw = v;
+  try{ localStorage.setItem(LOCK_KEY, v); }catch(e){}
+  if(_pwRef) _pwRef.set(v).then(()=>toast('密碼已更新')).catch(e=>toast('密碼同步失敗：'+(e.code||e.message)));
+  else toast('密碼已更新（本機）');
 }
 function openLockModal(){
   document.getElementById('lockPwInput').value='';
@@ -1200,9 +1213,8 @@ function closeLockModal(e){
 }
 function tryUnlock(){
   const v = document.getElementById('lockPwInput').value.trim();
-  if(v===LOCK_PW){
-    authorized=true;
-    try{ localStorage.setItem(LOCK_KEY,'1'); }catch(e){}
+  if(v===lockPw){
+    try{ localStorage.setItem(LOCK_KEY, lockPw); }catch(e){}
     closeLockModal();
     toast('已解鎖，可以變動分數');
   } else {
@@ -2000,6 +2012,12 @@ try{
     if(v === null){ _titleRef.set(S.eventTitle || '').catch(()=>{}); return; }  /* 第一次：把預設標題存成全域標題 */
     S.eventTitle = v; render();
   }, err=>console.error('[Firebase] 標題監聽錯誤:', err.code, err.message));
+  /* 密碼：全域一份（同標題的位置規則）；沒設過就用預設 0000。收到密碼後若本機尚未驗證，立刻跳出輸入框 */
+  _pwRef = _db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/lockPw' : 'games/_config/lockPw');
+  _pwRef.on('value', snap=>{
+    const v = snap.val(); lockPw = (typeof v==='string' && v) ? v : LOCK_DEFAULT;
+    if(!isAuthed() && !document.getElementById('lockModal').classList.contains('open')) openLockModal();
+  }, err=>console.error('[Firebase] 密碼監聽錯誤:', err.code, err.message));
 
   /* 已完成場次的保護：如果是從瀏覽器上一頁／舊連結回到一場「已經送出完成」的計分板，
      先跳警告，避免不小心重置後再送出、靜靜覆蓋掉原本紀錄（三戰兩勝還會連動影響系列賽戰績）。
