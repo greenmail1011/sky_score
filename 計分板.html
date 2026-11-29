@@ -222,9 +222,8 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 賽場模式（從首頁選 A／B 賽場進來）：賽場標示固定、醒目，不能用 ◀▶ 改 */
     body.court-fixed .icon-btn[onclick^="changePeriod"] { display:none; }
     body.court-fixed #periodDisplay { background:#4f46e5; color:#fff; padding:3px 16px; border-radius:8px; font-weight:800; }
-    .score-row { max-height:12px; overflow:hidden; opacity:.45; background:var(--bdr); border-radius:6px;
-      transition:max-height .18s ease, opacity .18s ease; }
-    .score-row:hover { max-height:240px; opacity:1; background:none; }
+    /* 得分一律用遙控器，網頁上的得分按鈕先整列隱藏；要恢復就刪掉下面這行 */
+    .score-row { display:none; }
     .foul-row .fw-a3 .ev-btn, .foul-row .fw-b3 .ev-btn { min-height:84px; padding:14px 4px; }
     .foul-row .fw-a3 .ev-name, .foul-row .fw-b3 .ev-name { font-size:clamp(1.1rem,3.4vw,1.8rem); }
 
@@ -1833,6 +1832,8 @@ function leaveCourt(msg){
   try{ sessionStorage.setItem('ds_court_msg', msg); }catch(e){}
   location.replace('index.html');
 }
+window.addEventListener('pagehide', ()=>{ if(_courtLock){ try{ _courtLock.onDisconnect().cancel(); _courtLock.remove(); }catch(e){} } });
+window.addEventListener('pageshow', e=>{ if(e.persisted && courtKey) location.reload(); });
 function claimCourt(){
   _courtLock = _db.ref((/github\.io$/.test(location.hostname) ? 'games/_config_test/courts/' : 'games/_config/courts/')+courtKey+'/lock');
   const mine = ()=>({ sid:SID, ts:Date.now() });
