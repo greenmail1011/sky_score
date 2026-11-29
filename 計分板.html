@@ -1193,7 +1193,10 @@ function requireAuth(){
   return false;
 }
 function changePw(){
-  if(!requireAuth()) return;
+  /* 改密碼一律要先輸入「目前密碼」，不論這台裝置是否已驗證過 */
+  const cur = (prompt('請先輸入目前的密碼', '') || '').trim();
+  if(!cur) return;
+  if(cur !== lockPw){ toast('目前密碼錯誤，未修改'); return; }
   const v = (prompt('設定新密碼（4～10 位數字）\n改密碼後，其他裝置需用新密碼重新驗證一次', '') || '').trim();
   if(!v) return;
   if(!/^\d{4,10}$/.test(v)){ toast('密碼需為 4～10 位數字'); return; }
