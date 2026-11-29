@@ -1151,6 +1151,7 @@ function render(){
 
   // 活動大標題（可新增／修改／刪除，留空則整條隱藏）
   document.getElementById('eventTitleText').textContent = S.eventTitle || '';
+  document.title = (S.eventTitle ? S.eventTitle+'｜' : '') + '計分板';  /* 瀏覽器頁籤文字跟著競賽標題 */
   document.getElementById('eventTitleBar').style.display = S.eventTitle ? 'block' : 'none';
 
   renderTimer(); save();

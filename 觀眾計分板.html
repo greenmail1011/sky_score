@@ -580,6 +580,7 @@ function render(){
   document.getElementById('scoreTeamB').textContent = teamLabel('b');
 
   document.getElementById('eventTitleText').textContent = S.eventTitle || '';
+  document.title = (S.eventTitle ? S.eventTitle+'｜' : '') + '觀眾計分板';  /* 瀏覽器頁籤文字跟著競賽標題 */
   document.getElementById('eventTitleBar').style.display = S.eventTitle ? 'block' : 'none';
 
   renderTimer();
