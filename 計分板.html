@@ -803,6 +803,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <button class="sm-btn audience-btn" id="extScreenBtn" onclick="openOnExternal(this)">📺 開到外接螢幕</button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
   <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
+  <button class="sm-btn" onclick="openKbModal()">鍵盤設定</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
   <button class="sm-btn" id="simBtn" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
   <button class="sm-btn" onclick="openOfflineModal()">斷網說明</button>
@@ -906,6 +907,20 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   </div>
 </div>
 
+<!-- ── 鍵盤違規鍵設定 ── -->
+<div class="modal-backdrop" id="kbModal" onclick="closeKbModal(event)">
+  <div class="modal-box gamepad-box">
+    <div class="modal-title">鍵盤違規鍵設定</div>
+    <div class="gp-hint">點一個功能，再按下鍵盤上要用的那顆鍵就完成綁定（記在這台電腦的瀏覽器）。「左邊／右邊」指畫面上的位置，換邊後會自動對到另一隊。<br>
+      不能用：空白鍵、Esc、F、W、I、R（已被其他功能使用），也不能兩個功能共用同一顆鍵。</div>
+    <div id="kbRows" style="display:flex;flex-direction:column;gap:8px;margin:12px 0"></div>
+    <div id="kbMsg" class="gp-hint" style="min-height:1.4em;color:#fbbf24"></div>
+    <div class="modal-actions">
+      <button class="modal-close" onclick="kbReset()">恢復預設（A／D／J／L）</button>
+      <button class="modal-close primary" onclick="closeKbModal()">完成</button>
+    </div>
+  </div>
+</div>
 <!-- ── 手把按鍵設定（可同時接多支，每支各自顯示、各自指定管哪一組）── -->
 <div class="modal-backdrop" id="gamepadModal" onclick="closeGamepadModal(event)">
   <div class="modal-box gamepad-box">
@@ -1261,11 +1276,11 @@ function toggleSwapSides(){
 function syncDefKeyLabels(){
   const sw=document.body.classList.contains('swap-teams');
   const b=document.querySelector('.fw-b3 .ev-key'), a=document.querySelector('.fw-a3 .ev-key');
-  if(b) b.textContent = sw?'L':'A';
-  if(a) a.textContent = sw?'A':'L';
+  if(b) b.textContent = kbLabel(sw?KB.rdef:KB.ldef);
+  if(a) a.textContent = kbLabel(sw?KB.ldef:KB.rdef);
   const a2=document.querySelector('.fw-a2 .ev-key'), b2=document.querySelector('.fw-b2 .ev-key');
-  if(a2) a2.textContent = sw?'J':'D';
-  if(b2) b2.textContent = sw?'D':'J';
+  if(a2) a2.textContent = kbLabel(sw?KB.ratt:KB.latt);
+  if(b2) b2.textContent = kbLabel(sw?KB.latt:KB.ratt);
 }
 
 function resetAll(){
@@ -1346,7 +1361,34 @@ function toggleFullscreen(){
   if(on) document.documentElement.requestFullscreen?.().catch(()=>{});
   else   document.exitFullscreen?.().catch(()=>{});
 }
+/* ── 鍵盤違規鍵：可自訂，用實體按鍵位置（e.code）記錄，中文輸入法開著也有效 ── */
+const KB_DEF={ldef:'KeyA',latt:'KeyD',ratt:'KeyJ',rdef:'KeyL'};
+const KB_NAMES={ldef:'左邊　防守違規',latt:'左邊　進攻違規',ratt:'右邊　進攻違規',rdef:'右邊　防守違規'};
+const KB_RESERVED=['Space','Escape','KeyF','KeyW','KeyI','KeyR','Tab','Enter','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight','CapsLock'];
+let KB=Object.assign({},KB_DEF), _kbBind=null;
+try{ const o=JSON.parse(localStorage.getItem('ds_kb_keys')||'{}'); for(const k in KB_DEF) if(typeof o[k]==='string') KB[k]=o[k]; }catch(e){}
+function kbLabel(c){ return /^Key[A-Z]$/.test(c)?c.slice(3):/^Digit\d$/.test(c)?c.slice(5):c.replace(/^Numpad/,'小鍵盤').replace(/^Arrow/,'方向'); }
+function kbSave(){ try{ localStorage.setItem('ds_kb_keys',JSON.stringify(KB)); }catch(e){} syncDefKeyLabels(); kbRender(); }
+function kbRender(){
+  const w=document.getElementById('kbRows'); if(!w) return;
+  w.innerHTML=Object.keys(KB_DEF).map(k=>'<button class="modal-close" style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 16px;'+(_kbBind===k?'outline:2px solid #fbbf24;':'')+'" onclick="kbStartBind(\''+k+'\')"><span>'+KB_NAMES[k]+'</span><b style="font-size:1.3em;min-width:3em;text-align:center">'+(_kbBind===k?'請按鍵…':kbLabel(KB[k]))+'</b></button>').join('');
+}
+function kbMsg(t){ const m=document.getElementById('kbMsg'); if(m) m.textContent=t||''; }
+function kbStartBind(k){ _kbBind=k; kbMsg('按下要綁定的鍵（Esc 取消）'); kbRender(); }
+function kbReset(){ _kbBind=null; KB=Object.assign({},KB_DEF); kbMsg('已恢復預設'); kbSave(); }
+function kbCapture(e){
+  e.preventDefault(); e.stopPropagation();
+  const c=e.code||'';
+  if(c==='Escape'){ _kbBind=null; kbMsg(''); kbRender(); return; }
+  if(!c||KB_RESERVED.includes(c)){ kbMsg('這顆鍵不能用，請換一顆'); return; }
+  const dup=Object.keys(KB).find(k=>k!==_kbBind&&KB[k]===c);
+  if(dup){ kbMsg('「'+kbLabel(c)+'」已經給「'+KB_NAMES[dup]+'」用了，請換一顆'); return; }
+  KB[_kbBind]=c; _kbBind=null; kbMsg('已綁定'); kbSave();
+}
+function openKbModal(){ _kbBind=null; kbMsg(''); kbRender(); document.getElementById('kbModal').classList.add('open'); }
+function closeKbModal(e){ if(e && e.target!==document.getElementById('kbModal')) return; _kbBind=null; document.getElementById('kbModal').classList.remove('open'); }
 document.addEventListener('keydown',e=>{
+  if(_kbBind){ kbCapture(e); return; }
   if(e.target.tagName==='INPUT') return;
   /* 用實體按鍵位置（e.code）判斷字母，中文輸入法開著也一樣有效 */
   const k = /^Key[A-Z]$/.test(e.code||'') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
@@ -1359,10 +1401,11 @@ document.addEventListener('keydown',e=>{
      A=外側左　D=內側左　‖　J=內側右　L=外側右，手指位置跟畫面位置一致 */
   if(k==='w'&&!hwScoreLocked()) score('a1',1);
   if(k==='i'&&!hwScoreLocked()) score('b1',1);
-  if(k==='a') score(gamepadKey('b3'),1); /* A＝畫面左邊那隊的防守違規（預設是b3，換邊後翻成a3） */
-  if(k==='d') score(gamepadKey('a2'),1); /* D＝畫面左邊那隊的進攻違規（換邊後翻成b2） */
-  if(k==='j') score(gamepadKey('b2'),1); /* J＝畫面右邊那隊的進攻違規 */
-  if(k==='l') score(gamepadKey('a3'),1); /* L＝畫面右邊那隊的防守違規 */
+  const kc=e.code||'';   /* 違規鍵可在「鍵盤設定」自訂（預設 A／D／J／L），左右指畫面位置，換邊後翻成另一隊 */
+  if(kc===KB.ldef) score(gamepadKey('b3'),1);
+  if(kc===KB.latt) score(gamepadKey('a2'),1);
+  if(kc===KB.ratt) score(gamepadKey('b2'),1);
+  if(kc===KB.rdef) score(gamepadKey('a3'),1);
   if(k==='r') recordGame();
 });
 
@@ -2675,7 +2718,8 @@ function toggleHistory(){
 }
 
 /* ── INIT ── */
-if(localStorage.getItem('ds_swap_teams')==='1'){ document.body.classList.add('swap-teams'); syncDefKeyLabels(); }
+if(localStorage.getItem('ds_swap_teams')==='1'){ document.body.classList.add('swap-teams'); }
+syncDefKeyLabels();
 render();
 if(S.timerRunning) startTick();
 </script>
