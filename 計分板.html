@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>2026 RoboRAVE Hsinchu Rally｜計分板</title>
+  <title>2026 RoboRAVE Hsinchu Rally｜裁判控分版</title>
   <!-- 頁籤icon：各頁面不同顏色＋圖形，開一堆分頁時才分得出來。計分板＝金色兩隊比分格 -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fbbf24'/%3E%3Cg fill='%230b1020'%3E%3Crect x='6' y='12' width='8' height='9' rx='1.5'/%3E%3Crect x='18' y='12' width='8' height='9' rx='1.5'/%3E%3C/g%3E%3C/svg%3E">
   <script>
@@ -46,6 +46,11 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       letter-spacing:1px; }
 
     /* ── HEADER ── */
+    /* 頁面角色標示：裁判控分版／觀眾計分板，放在頂端最左，兩種頁面一眼分得出來 */
+    .role-badge { flex:none; font-weight:900; letter-spacing:.06em; white-space:nowrap; color:#fff; border-radius:8px; padding:3px 12px;
+                  font-size:clamp(.85rem,2vw,1.25rem); line-height:1.3; border:2px solid rgba(255,255,255,.85); }
+    .role-badge.ref { background:#ea580c; }
+    .role-badge.aud { background:#0e7490; }
     header { flex-shrink:0; background:var(--sf); border-bottom:1px solid var(--bdr);
       padding:6px 12px;
       padding-top: calc(6px + env(safe-area-inset-top));
@@ -600,6 +605,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 
 <!-- ── HEADER ── -->
 <header>
+  <div class="role-badge ref">🎛 裁判控分版</div>
   <div class="period-ctrl">
     <button class="icon-btn" onclick="changePeriod(-1)">◀</button>
     <div id="periodDisplay">A 賽場</div>
@@ -1149,6 +1155,22 @@ function updateDotSize(){
     const byWidth  = availW / 22.9; // 保守估計最多顯示2位數字時的寬度需求（數字間距2顆燈）
     const size = Math.max(2, Math.min(byHeight, byWidth) * 0.94); // 留一點安全邊距
     band.style.setProperty('--dot-size', size.toFixed(2) + 'px');
+    /* 得分格單獨算燈點大小（不跟違規小格共用）：依這格自己的高寬與目前位數放到幾乎滿版 */
+    const goalCell = band.querySelector('.cc-goal');
+    const gl = goalCell && goalCell.querySelector('.cl');
+    const gcv = goalCell && goalCell.querySelector('.cv');
+    if(goalCell && gl){
+      const gr = goalCell.getBoundingClientRect(), glr = gl.getBoundingClientRect();
+      const gcs = getComputedStyle(goalCell);
+      const gH = gr.height - (parseFloat(gcs.paddingTop)||0) - (parseFloat(gcs.paddingBottom)||0) - glr.height - (parseFloat(getComputedStyle(gl).marginTop)||0);
+      const gW = gr.width - (parseFloat(gcs.paddingLeft)||0) - (parseFloat(gcs.paddingRight)||0);
+      const dm = gcv && gcv.__dotMatrixEl;
+      const n = Math.max(1, (dm && dm.__lastStr ? dm.__lastStr.length : 1));
+      if(gH > 0 && gW > 0){
+        const gs = Math.max(2, Math.min(gH / 17.2, gW / (n*10.45 + (n-1)*2)) * 0.97);
+        goalCell.style.setProperty('--dot-size', gs.toFixed(2) + 'px');
+      }
+    }
   });
 }
 if(window.ResizeObserver){
@@ -1181,7 +1203,7 @@ function render(){
 
   // 活動大標題（可新增／修改／刪除，留空則整條隱藏）
   document.getElementById('eventTitleText').textContent = S.eventTitle || '';
-  document.title = (courtKey ? courtKey+' 賽場｜' : '') + (S.eventTitle ? S.eventTitle+'｜' : '') + '計分板';  /* 瀏覽器頁籤文字跟著競賽標題 */
+  document.title = (courtKey ? courtKey+' 賽場｜' : '') + (S.eventTitle ? S.eventTitle+'｜' : '') + '裁判控分版';  /* 瀏覽器頁籤文字跟著競賽標題 */
   document.getElementById('eventTitleBar').style.display = S.eventTitle ? 'block' : 'none';
 
   renderTimer(); save();
@@ -1205,6 +1227,7 @@ function setCalcCell(id, val){
     renderDotMatrix(dm, val);
     pop(id);
     _lastCalc[id] = val;
+    if(/^fb[ab]1$/.test(id)) updateDotSize(); /* 位數變了（9→10）要重算得分格大小 */
   }
 }
 function save(){}
@@ -1371,7 +1394,7 @@ function hwTimer(a,b,rem){ // 硬體狀態轉換 → 網頁計時器（以硬體
 }
 function hwFrame(f){
   const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
-  if(_hwSt!==st){ if(st===0x0b) playCue('start'); hwTimer(_hwSt,st,f[5]); }
+  if(_hwSt!==st){ if(st===0x0b){ playCue('start'); resetTimer(true); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
   else if(st===0x0c && S.timerRunning && Math.abs(calcRem()-f[5])>=2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); }
   _hwSt=st;
   if(_hwPrev && (st===0x0c||st===0x0d)){
@@ -1468,6 +1491,31 @@ async function hwAuto(){
 }
 (function(){
   const go=()=>{ setTimeout(hwAuto,600); try{ navigator.serial.addEventListener('connect',()=>{ if(!_hwPort&&!_hwManual) setTimeout(hwAuto,500); }); }catch(e){} };
+  if(document.readyState==='complete') go(); else window.addEventListener('load',go);
+})();
+
+/* 進入賽場自動開觀眾計分板：瀏覽器的彈出視窗封鎖通常會擋住「沒有點擊」就開的視窗，
+   擋住時（或沒有開成功）跳出橘色大橫幅，按一下就開（這次有點擊，會成功，並盡量放到外接螢幕）。
+   每個分頁只自動試一次，重新整理不會一直彈；關掉橫幅或視窗後不再打擾。 */
+function audBanner(show){
+  let b=document.getElementById('audBanner');
+  if(!show){ if(b) b.style.display='none'; return; }
+  if(!b){
+    b=document.createElement('div'); b.id='audBanner';
+    b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100000;max-width:94vw;padding:14px 24px;border-radius:14px;background:#0e7490;color:#fff;font-weight:900;font-size:clamp(1.1rem,3vw,1.7rem);text-align:center;line-height:1.5;box-shadow:0 10px 36px rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.85)';
+    b.innerHTML='📺 觀眾計分板還沒開啟<br><button style="font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer;background:#fff;color:#0e7490" onclick="audBanner(false);copyAudienceLink()">開啟觀眾計分板</button><button style="font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer;background:rgba(255,255,255,.2);color:#fff" onclick="audBanner(false)">略過</button>';
+    document.body.appendChild(b);
+  }
+  b.style.display='block';
+}
+function audAuto(){
+  if(typeof viewId==='undefined'||!viewId||tourneyDiv) return; /* 從賽程表進來時，賽程表已經開過觀眾視窗，不重複開 */
+  try{ if(sessionStorage.getItem('ds_aud_auto')==='1') return; sessionStorage.setItem('ds_aud_auto','1'); }catch(e){}
+  let w=null; try{ w=window.open(audienceUrl(),'droneAudienceDisplay'); }catch(e){}
+  if(!w || w.closed) audBanner(true);
+}
+(function(){
+  const go=()=>setTimeout(audAuto,1500);
   if(document.readyState==='complete') go(); else window.addEventListener('load',go);
 })();
 

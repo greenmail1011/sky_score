@@ -51,6 +51,11 @@
     padding:8px 12px; padding-top:calc(8px + env(safe-area-inset-top)); text-align:center; }
   #eventTitleText { font-size:clamp(1rem,3.2vw,1.9rem); font-weight:900; color:#fff; letter-spacing:1px; }
 
+  /* 頁面角色標示：裁判控分版／觀眾計分板，放在頂端最左，兩種頁面一眼分得出來 */
+  .role-badge { flex:none; font-weight:900; letter-spacing:.06em; white-space:nowrap; color:#fff; border-radius:8px; padding:3px 12px;
+                font-size:clamp(.85rem,2vw,1.25rem); line-height:1.3; border:2px solid rgba(255,255,255,.85); }
+  .role-badge.ref { background:#ea580c; }
+  .role-badge.aud { background:#0e7490; }
   header { flex-shrink:0; background:var(--sf); border-bottom:1px solid var(--bdr);
     padding:6px 12px; padding-top:calc(6px + env(safe-area-inset-top));
     padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right));
@@ -243,6 +248,7 @@
   </div>
 
   <header>
+    <div class="role-badge aud">📺 觀眾計分板</div>
     <div id="periodDisplay">A 賽場</div>
     <div id="seriesBadge" class="series-badge"></div>
     <div class="hd-right">
@@ -523,6 +529,22 @@ function updateDotSize(){
     const byWidth  = availW / 21.8;
     const size = Math.max(2, Math.min(byHeight, byWidth) * 0.94);
     band.style.setProperty('--dot-size', size.toFixed(2) + 'px');
+    /* 得分格單獨算燈點大小（不跟違規小格共用）：依這格自己的高寬與目前位數放到幾乎滿版 */
+    const goalCell = band.querySelector('.cc-goal');
+    const gl = goalCell && goalCell.querySelector('.cl');
+    const gcv = goalCell && goalCell.querySelector('.cv');
+    if(goalCell && gl){
+      const gr = goalCell.getBoundingClientRect(), glr = gl.getBoundingClientRect();
+      const gcs = getComputedStyle(goalCell);
+      const gH = gr.height - (parseFloat(gcs.paddingTop)||0) - (parseFloat(gcs.paddingBottom)||0) - glr.height - (parseFloat(getComputedStyle(gl).marginTop)||0);
+      const gW = gr.width - (parseFloat(gcs.paddingLeft)||0) - (parseFloat(gcs.paddingRight)||0);
+      const dm = gcv && gcv.__dotMatrixEl;
+      const n = Math.max(1, (dm && dm.__lastStr ? dm.__lastStr.length : 1));
+      if(gH > 0 && gW > 0){
+        const gs = Math.max(2, Math.min(gH / 17.2, gW / (n*10.45 + (n-1)*0.9)) * 0.97);
+        goalCell.style.setProperty('--dot-size', gs.toFixed(2) + 'px');
+      }
+    }
   });
 }
 if(window.ResizeObserver){
@@ -551,6 +573,7 @@ function setCalcCell(id, val){
     renderDotMatrix(dm, val);
     if(_lastCalc[id] !== undefined) pop(id); // 第一次套值不用跳動，改變才要
     _lastCalc[id] = val;
+    if(/^fb[ab]1$/.test(id)) updateDotSize(); /* 位數變了（9→10）要重算得分格大小 */
   }
 }
 
