@@ -51,6 +51,11 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
                   font-size:clamp(.85rem,2vw,1.25rem); line-height:1.3; border:2px solid rgba(255,255,255,.85); }
     .role-badge.ref { background:#ea580c; }
     .role-badge.aud { background:#0e7490; }
+    /* 回賽場選擇：只在賽場模式顯示 */
+    .court-back { display:none; flex:none; font-weight:900; white-space:nowrap; cursor:pointer; border-radius:8px; padding:4px 12px;
+                  font-size:clamp(.85rem,1.8vw,1.1rem); background:#374151; color:#fff; border:2px solid rgba(255,255,255,.6); }
+    .court-back:hover { background:#4b5563; }
+    body.court-fixed .court-back { display:inline-block; }
     header { flex-shrink:0; background:var(--sf); border-bottom:1px solid var(--bdr);
       padding:6px 12px;
       padding-top: calc(6px + env(safe-area-inset-top));
@@ -606,6 +611,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <!-- ── HEADER ── -->
 <header>
   <div class="role-badge ref">🎛 裁判控分版</div>
+  <button class="court-back" onclick="backToCourtSelect()" title="釋放這個賽場並回到 A／B 賽場選擇">← 回賽場選擇</button>
   <div class="period-ctrl">
     <button class="icon-btn" onclick="changePeriod(-1)">◀</button>
     <div id="periodDisplay">A 賽場</div>
@@ -1951,6 +1957,13 @@ function leaveCourt(msg){
   try{ if(_courtLock) _courtLock.onDisconnect().cancel(); }catch(e){}
   try{ sessionStorage.setItem('ds_court_msg', msg); }catch(e){}
   location.replace('index.html');
+}
+/* 主動回賽場選擇：先把自己的鎖刪掉（別台才能立刻選這個賽場），再回首頁 */
+async function backToCourtSelect(){
+  if(S.timerRunning && !confirm('計時還在進行中，確定要離開這個賽場回到選擇畫面嗎？')) return;
+  _courtLeaving = true;
+  try{ if(_courtLock && _iOwn){ try{ _courtLock.onDisconnect().cancel(); }catch(e){} await _courtLock.remove(); _iOwn=false; } }catch(e){}
+  location.href='index.html';
 }
 /* 關閉頁面：盡力立刻刪鎖，但「不取消」onDisconnect——送出若來不及，伺服器在連線中斷時仍會清掉鎖；並避免本機監聽看到鎖消失又把它占回 */
 window.addEventListener('pagehide', ()=>{ _courtLeaving = true; if(_courtLock && _iOwn){ try{ _courtLock.remove(); }catch(e){} } });
