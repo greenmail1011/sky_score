@@ -676,19 +676,25 @@ document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') cdStop(); });
 
 /* ── 頂端列 QR：掃了用手機看唯讀的觀眾畫面；點一下放大成大 QR（投影給現場掃） ── */
 function qrTopInit(url){
-  const hd=document.querySelector('header'); if(!hd||!window.QRCode||document.getElementById('qrTop')) return;
+  const hd=document.querySelector('header'); if(!hd||!window.QRCode) return;
+  const old=document.getElementById('qrTop'); if(old) old.remove();
+  const s=Math.max(64, Math.round(Math.min(190, innerWidth*0.13, innerHeight*0.27)));
+  const r=hd.getBoundingClientRect();
   const box=document.createElement('div'); box.id='qrTop';
   box.title='掃描用手機即時觀看（唯讀）｜點一下放大';
-  box.style.cssText='flex:none;margin-left:auto;background:#fff;padding:3px;border-radius:6px;cursor:pointer;line-height:0;width:max-content';
-  hd.appendChild(box);
+  box.style.cssText='position:fixed;right:8px;top:'+Math.round(r.bottom+6)+'px;z-index:9000;background:#fff;padding:5px;border-radius:8px;cursor:pointer;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+  document.body.appendChild(box);
   const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
-  mk(box,64);
+  mk(box,s);
+  if(!window.__qrResize){ window.__qrResize=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>qrTopInit(window.__qrUrl),300); }); }
+  window.__qrUrl=url;
   box.onclick=()=>{
     let o=document.getElementById('qrBig');
     if(!o){
       o=document.createElement('div'); o.id='qrBig';
       o.style.cssText='position:fixed;inset:0;z-index:99985;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:#fff;cursor:pointer';
-      o.innerHTML='<div style="font-size:clamp(1.4rem,4vw,3rem);font-weight:900">📱 掃描用手機即時觀看</div><div id="qrBigBox" style="background:#fff;padding:2vmin;border-radius:2vmin;line-height:0"></div><div style="font-size:clamp(1rem,2.5vw,1.6rem);opacity:.8">只能看，不能改分數與時間｜點一下關閉</div>';
+      o.innerHTML='<div style="font-size:clamp(1.4rem,4vw,3rem);font-weight:900">📱 掃描用手機即時觀看</div><div id="qrBigBox" style="background:#fff;padding:2vmin;border-radius:2vmin;line-height:0"></div><div style="font-size:clamp(1rem,2.5vw,1.6rem);opacity:.8">只能看，不能改分數與時間｜點一下關閉</div><button id="qrCopyBtn" style="font-size:clamp(1.1rem,2.6vw,1.8rem);font-weight:900;padding:10px 28px;border-radius:12px;border:0;cursor:pointer;background:#fbbf24;color:#1a1200">📋 複製連結</button>';
+      o.querySelector('#qrCopyBtn').onclick=ev=>{ ev.stopPropagation(); (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>{ ev.target.textContent='✔ 已複製，貼到電腦瀏覽器開啟'; }).catch(()=>{ ev.target.textContent='複製失敗，請手動複製網址'; }); };
       o.onclick=()=>{ o.style.display='none'; };
       document.body.appendChild(o);
       mk(document.getElementById('qrBigBox'), Math.round(Math.min(innerWidth,innerHeight)*0.62));

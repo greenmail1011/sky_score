@@ -822,14 +822,9 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     </div>
 
     <div class="modal-section">
-      <div class="modal-label">輸入房間碼加入</div>
-      <div class="room-input-row">
-        <input id="roomInput" maxlength="30" placeholder="XXXXXX"
-          oninput="this.value=this.value.toUpperCase()"
-          onkeydown="if(event.key==='Enter') joinRoom()">
-        <button onclick="joinRoom()">進入</button>
-      </div>
-      <div class="qr-hint">會開另一台「可操作」的計分板（跟這台一樣有按鈕），不是觀眾畫面，也不會跳同步彈窗。觀眾／大螢幕畫面請用下方主畫面的「複製觀眾連結」按鈕</div>
+      <div class="modal-label">電腦／大螢幕：複製連結，貼到瀏覽器開啟（不用輸入房間碼）</div>
+      <button class="modal-close" style="background:#fbbf24;color:#1a1200;font-size:1.1rem;font-weight:900;margin:6px 0 0" onclick="copyLink()">📋 複製連結</button>
+      <div class="qr-hint">開啟的是唯讀觀眾畫面，只能看，不能改分數與時間</div>
     </div>
 
     <button class="modal-close" onclick="closeQrModal()">關閉</button>
@@ -1440,19 +1435,25 @@ document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') cdStop(); });
 
 /* ── 頂端列 QR：掃了用手機看唯讀的觀眾畫面；點一下放大成大 QR（投影給現場掃） ── */
 function qrTopInit(url){
-  const hd=document.querySelector('header'); if(!hd||!window.QRCode||document.getElementById('qrTop')) return;
+  const hd=document.querySelector('header'); if(!hd||!window.QRCode) return;
+  const old=document.getElementById('qrTop'); if(old) old.remove();
+  const s=Math.max(64, Math.round(Math.min(190, innerWidth*0.13, innerHeight*0.27)));
+  const r=hd.getBoundingClientRect();
   const box=document.createElement('div'); box.id='qrTop';
   box.title='掃描用手機即時觀看（唯讀）｜點一下放大';
-  box.style.cssText='flex:none;margin-left:auto;background:#fff;padding:3px;border-radius:6px;cursor:pointer;line-height:0;width:max-content';
-  hd.appendChild(box);
+  box.style.cssText='position:fixed;right:8px;top:'+Math.round(r.top+4)+'px;z-index:9000;background:#fff;padding:5px;border-radius:8px;cursor:pointer;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+  document.body.appendChild(box);
   const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
-  mk(box,64);
+  mk(box,s);
+  if(!window.__qrResize){ window.__qrResize=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>qrTopInit(window.__qrUrl),300); }); }
+  window.__qrUrl=url;
   box.onclick=()=>{
     let o=document.getElementById('qrBig');
     if(!o){
       o=document.createElement('div'); o.id='qrBig';
       o.style.cssText='position:fixed;inset:0;z-index:99985;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:#fff;cursor:pointer';
-      o.innerHTML='<div style="font-size:clamp(1.4rem,4vw,3rem);font-weight:900">📱 掃描用手機即時觀看</div><div id="qrBigBox" style="background:#fff;padding:2vmin;border-radius:2vmin;line-height:0"></div><div style="font-size:clamp(1rem,2.5vw,1.6rem);opacity:.8">只能看，不能改分數與時間｜點一下關閉</div>';
+      o.innerHTML='<div style="font-size:clamp(1.4rem,4vw,3rem);font-weight:900">📱 掃描用手機即時觀看</div><div id="qrBigBox" style="background:#fff;padding:2vmin;border-radius:2vmin;line-height:0"></div><div style="font-size:clamp(1rem,2.5vw,1.6rem);opacity:.8">只能看，不能改分數與時間｜點一下關閉</div><button id="qrCopyBtn" style="font-size:clamp(1.1rem,2.6vw,1.8rem);font-weight:900;padding:10px 28px;border-radius:12px;border:0;cursor:pointer;background:#fbbf24;color:#1a1200">📋 複製連結</button>';
+      o.querySelector('#qrCopyBtn').onclick=ev=>{ ev.stopPropagation(); (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>{ ev.target.textContent='✔ 已複製，貼到電腦瀏覽器開啟'; }).catch(()=>{ ev.target.textContent='複製失敗，請手動複製網址'; }); };
       o.onclick=()=>{ o.style.display='none'; };
       document.body.appendChild(o);
       mk(document.getElementById('qrBigBox'), Math.round(Math.min(innerWidth,innerHeight)*0.62));
@@ -1513,7 +1514,7 @@ function hwUi(state,msg){
     b.style.cssText='position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100000;max-width:94vw;padding:14px 24px;border-radius:14px;color:#fff;font-weight:900;font-size:clamp(1.1rem,3vw,1.9rem);text-align:center;line-height:1.5;box-shadow:0 10px 36px rgba(0,0,0,.65);display:none';
     document.body.appendChild(b);
     c=document.createElement('div'); c.id='hwChip';
-    c.style.cssText='position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:9000;padding:3px 12px;border-radius:20px;color:#fff;font-weight:800;font-size:.8rem;cursor:pointer;white-space:nowrap';
+    c.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:9000;padding:6px 24px;border-radius:30px;color:#fff;font-weight:900;font-size:clamp(1.1rem,2.2vw,1.7rem);letter-spacing:.06em;cursor:pointer;white-space:nowrap;border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.5)';
     c.onclick=()=>{ if(!_hwPort) toggleSerial(); };
     document.body.appendChild(c);
   }
@@ -2313,14 +2314,14 @@ let qrGenerated = false;
 function openQrModal(){
   document.getElementById('qrModal').classList.add('open');
   document.getElementById('qrGameId').textContent = viewId;
-  document.getElementById('roomInput').value = '';
+  { const ri=document.getElementById('roomInput'); if(ri) ri.value = ''; }
   const qrEl = document.getElementById('qrcode');
   qrEl.innerHTML = '';
   new QRCode(qrEl, {
     text: audienceUrl(), width:180, height:180,
     colorDark:'#000000', colorLight:'#ffffff', correctLevel: QRCode.CorrectLevel.M
   });
-  setTimeout(()=>document.getElementById('roomInput').focus(), 200);
+
 }
 function closeQrModal(e){
   if(!e || e.target===document.getElementById('qrModal'))
