@@ -1471,7 +1471,7 @@ function qrTopInit(url){
 function hwFrame(f){
   const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
   if(_hwSt!==st){ if(st===0x0b||(st===0x0c&&_hwSt!==0x0d)) closeFinalScoreModal(); /* 新的一局開始：關掉上一局的結算視窗（觀眾頁也跟著關） */
-    if(st===0x0b){ playCue('start'); resetTimer(true); S.cdAt=Date.now(); cdRun(); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
+    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); cdRun(); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
   else if(st===0x0c && S.timerRunning && Math.abs(calcRem()-f[5])>=2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); }
   if(st===0x0c && _cdT) setTimeout(cdStop,700); /* 開賽了：GO! 再停留一下就收掉 */
   _hwSt=st;
