@@ -635,6 +635,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       <input type="number" id="durationInput" value="3" min="1" max="99" onchange="setDuration(this.value)">
     </div>
     <button id="timerStartBtn" class="timer-btn go" onclick="toggleTimer()">▶ 開始 <span style="font-size:.58rem;opacity:.55;font-family:monospace;">Space</span></button>
+    <button class="timer-btn" style="background:#b45309;color:#fff" title="Arm your quads 倒數 10 秒，再 5-4-3-2-1-GO 後開始計時" onclick="startArm10()">⏱ 10秒倒數開賽</button>
   </div>
   <div id="timerDisplay">03:00</div>
   <div class="timer-side timer-right">
@@ -1285,6 +1286,13 @@ function setDuration(v){
   S.timerRunning=false;S.timerStartAt=null;warned30=false;
   stopTick();renderTimer();save();
 }
+/* 10 秒倒數開賽：Arm your quads（10→6）＋ 5-4-3-2-1-GO，GO 時網頁計時器才開始；觀眾頁同步顯示。點畫面或 Esc 可取消 */
+function startArm10(){
+  if(S.timerRunning){ toast('比賽進行中'); return; }
+  resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; render();
+  S.cdAt=Date.now(); S.cdLen=10; cdRun(10); publish();
+  clearTimeout(_armT); _armT=setTimeout(()=>{ _armT=null; if(!S.timerRunning) toggleTimer(); },10000);
+}
 function toggleTimer(){
   if(S.timerRunning){S.timerSec=calcRem();S.timerRunning=false;S.timerStartAt=null;stopTick();}
   else{if(S.timerSec<=0)resetTimer(true);S.timerStartAt=Date.now();S.timerRunning=true;startTick();}
@@ -1340,9 +1348,10 @@ function toggleFullscreen(){
 }
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT') return;
-  const k = e.key.toLowerCase();
+  /* 用實體按鍵位置（e.code）判斷字母，中文輸入法開著也一樣有效 */
+  const k = /^Key[A-Z]$/.test(e.code||'') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
   if(k==='f') toggleFullscreen();
-  if(e.key===' '){e.preventDefault();toggleTimer();}
+  if(e.key===' '||e.code==='Space'){e.preventDefault();toggleTimer();}
   if(e.key==='Escape'&&document.body.classList.contains('fs-mode')){
     document.body.classList.remove('fs-mode');
   }
@@ -1401,7 +1410,7 @@ function hwTimer(a,b,rem){ // 硬體狀態轉換 → 網頁計時器（以硬體
 /* ── 開賽倒數大畫面：計分器進入「開賽前3秒」時，整個畫面蓋上超大的 3、2、1，最後閃一下 GO!。
    裁判頁自己啟動；觀眾頁收到同步的 cdAt（開始倒數的時間）後，從「收到」那一刻起自己倒數，
    不依賴兩台電腦的時鐘一致。點一下畫面或按 Esc 可以立刻關掉。 ── */
-let _cdT=null;
+let _cdT=null, _armT=null;
 function cdEl(){
   let e=document.getElementById('cdOverlay');
   if(e) return e;
@@ -1416,17 +1425,18 @@ function cdEl(){
   document.body.appendChild(e);
   return e;
 }
-function cdStop(){ clearInterval(_cdT); _cdT=null; const e=document.getElementById('cdOverlay'); if(e) e.style.display='none'; }
-function cdRun(){
+function cdStop(){ clearTimeout(_armT); _armT=null; clearInterval(_cdT); _cdT=null; const e=document.getElementById('cdOverlay'); if(e) e.style.display='none'; }
+function cdRun(len){
+  len=len||3; /* 3＝硬體預備；10＝網頁自己的「ARM YOUR QUADS」十秒倒數 */
   clearInterval(_cdT);
   const e=cdEl(), num=document.getElementById('cdNum'), top=document.getElementById('cdTop');
   const t0=Date.now(); let last='';
   e.style.display='flex';
   const step=()=>{
-    const ms=Date.now()-t0, n=3-Math.floor(ms/1000);
+    const ms=Date.now()-t0, n=len-Math.floor(ms/1000);
     let txt, col;
-    if(n>=1){ txt=String(n); col=n===3?'#fbbf24':(n===2?'#fb923c':'#f87171'); }
-    else if(ms<5000){ txt='GO!'; col='#4ade80'; top.textContent=''; }
+    if(n>=1){ txt=String(n); col=n>5?'#38bdf8':(n>=4?'#fde047':(n===3?'#fbbf24':(n===2?'#fb923c':'#f87171'))); top.textContent=(len>3&&n>5)?'ARM YOUR QUADS　各隊就位':'比賽即將開始'; }
+    else if(ms<(len+2)*1000){ txt='GO!'; col='#4ade80'; top.textContent=''; }
     else { cdStop(); return; }
     if(txt!==last){
       last=txt; num.textContent=txt; num.style.color=col; num.style.textShadow='0 0 6vmin '+col;
@@ -1471,7 +1481,7 @@ function qrTopInit(url){
 function hwFrame(f){
   const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
   if(_hwSt!==st){ if(st===0x0b||(st===0x0c&&_hwSt!==0x0d)) closeFinalScoreModal(); /* 新的一局開始：關掉上一局的結算視窗（觀眾頁也跟著關） */
-    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); cdRun(); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
+    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); S.cdLen=3; cdRun(3); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
   else if(st===0x0c && S.timerRunning && Math.abs(calcRem()-f[5])>=2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); }
   if(st===0x0c && _cdT) setTimeout(cdStop,700); /* 開賽了：GO! 再停留一下就收掉 */
   _hwSt=st;
@@ -2167,7 +2177,7 @@ function publish(){
       timerRunning:S.timerRunning,
       timerStartAt:S.timerStartAt || 0,   /* ← null 不能存 Firebase，改 0 */
       timerDuration:S.timerDuration,
-      cdAt:S.cdAt||0,   /* 開賽倒數開始時間，觀眾頁據此顯示大倒數 */
+      cdAt:S.cdAt||0, cdLen:S.cdLen||3,   /* 開賽倒數開始時間，觀眾頁據此顯示大倒數 */
       teamA:S.teamA, teamB:S.teamB,
       eventTitle:S.eventTitle,
       _ts: Date.now()
@@ -2284,10 +2294,17 @@ try{
   });
 
   /* 監聽遠端狀態變化 → 套用到本機 */
+  let _freshEnter = /[?&]fresh=1/.test(location.search);   /* 從賽場選擇頁進來：分數、違規、計時一律重置（重新整理不會再重置） */
   _stateRef.on('value', snap=>{
     _denied = false;
     const data = snap.val();
     applyRemote(data);
+    if(_freshEnter){
+      _freshEnter = false;
+      try{ const u=new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(null,'',u.toString()); }catch(e){}
+      S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.cdAt=0; resetTimer(true); try{ closeFinalScoreModal(); }catch(e){} render(); publish();
+      data && (data.a1=data.a2=data.a3=data.b1=data.b2=data.b3=0);
+    }
     setSyncBadge('connected');
     if(data && _viewStateRef) _viewStateRef.set(data).catch(()=>{});   /* 同步一份到觀眾碼 */
     /* 補寫隊名：全新場次第一次進來時，賽程表.html的openScoreboard()只寫了

@@ -654,16 +654,17 @@ function cdEl(){
   return e;
 }
 function cdStop(){ clearInterval(_cdT); _cdT=null; const e=document.getElementById('cdOverlay'); if(e) e.style.display='none'; }
-function cdRun(){
+function cdRun(len){
+  len=len||3; /* 3＝硬體預備；10＝網頁自己的「ARM YOUR QUADS」十秒倒數 */
   clearInterval(_cdT);
   const e=cdEl(), num=document.getElementById('cdNum'), top=document.getElementById('cdTop');
   const t0=Date.now(); let last='';
   e.style.display='flex';
   const step=()=>{
-    const ms=Date.now()-t0, n=3-Math.floor(ms/1000);
+    const ms=Date.now()-t0, n=len-Math.floor(ms/1000);
     let txt, col;
-    if(n>=1){ txt=String(n); col=n===3?'#fbbf24':(n===2?'#fb923c':'#f87171'); }
-    else if(ms<5000){ txt='GO!'; col='#4ade80'; top.textContent=''; }
+    if(n>=1){ txt=String(n); col=n>5?'#38bdf8':(n>=4?'#fde047':(n===3?'#fbbf24':(n===2?'#fb923c':'#f87171'))); top.textContent=(len>3&&n>5)?'ARM YOUR QUADS　各隊就位':'比賽即將開始'; }
+    else if(ms<(len+2)*1000){ txt='GO!'; col='#4ade80'; top.textContent=''; }
     else { cdStop(); return; }
     if(txt!==last){
       last=txt; num.textContent=txt; num.style.color=col; num.style.textShadow='0 0 6vmin '+col;
@@ -712,7 +713,7 @@ function applyRemote(data){
     /* 開賽倒數：只在「剛開始倒數、還沒開賽」時顯示，剛連上或重新整理時看到舊的值不會誤跳 */
     if(data.cdAt && data.cdAt!==_cdSeen){
       _cdSeen=data.cdAt;
-      if(!data.timerRunning && (data._ts||0)-data.cdAt<4000) cdRun();
+      if(!data.timerRunning && (data._ts||0)-data.cdAt<((data.cdLen||3)+1)*1000) cdRun(data.cdLen||3);
     }
     if(data.timerRunning && _cdT) setTimeout(cdStop,700);
     const wasRunning = S.timerRunning;

@@ -75,7 +75,7 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
       /* 賽場固定碼：第一次使用時隨機產生並存起來，之後同一賽場永遠用同一組 */
       const r = await db.ref(CFG+c+'/code').transaction(x=>x || genId(16));
       const code = r.snapshot.val();
-      location.href = '計分板.html?game='+encodeURIComponent(code)+'&court='+c+(takeover ? '&takeover=1' : '');
+      location.href = '計分板.html?game='+encodeURIComponent(code)+'&court='+c+'&fresh=1'+(takeover ? '&takeover=1' : '');
     }catch(e){
       document.querySelectorAll('.court button').forEach(b=>{ if(!b.classList.contains('take')) b.disabled = false; });
       const el = document.getElementById('msg'); el.textContent = '無法進入：'+(e.code||e.message); el.style.display = 'block';
