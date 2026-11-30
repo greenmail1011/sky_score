@@ -1845,13 +1845,15 @@ const LS_KEY = 'ds_local_' + gameId;
 let _db, _stateRef, _histRef, _popupRef, _titleRef, _viewStateRef, _viewPopupRef;
 
 /* ── 賽場鎖：games/_config(_test)/courts/{A|B}/lock = {sid,ts}。同一賽場同時只允許一台計分板 ── */
-let _courtLock = null;
+let _courtLock = null, _iOwn = false, _courtLeaving = false;
 function leaveCourt(msg){
+  _iOwn = false; _courtLeaving = true;   /* 鎖已不是我的：離開時不要去刪別人的鎖、也不要再占回 */
   try{ if(_courtLock) _courtLock.onDisconnect().cancel(); }catch(e){}
   try{ sessionStorage.setItem('ds_court_msg', msg); }catch(e){}
   location.replace('index.html');
 }
-window.addEventListener('pagehide', ()=>{ if(_courtLock){ try{ _courtLock.onDisconnect().cancel(); _courtLock.remove(); }catch(e){} } });
+/* 關閉頁面：盡力立刻刪鎖，但「不取消」onDisconnect——送出若來不及，伺服器在連線中斷時仍會清掉鎖；並避免本機監聽看到鎖消失又把它占回 */
+window.addEventListener('pagehide', ()=>{ _courtLeaving = true; if(_courtLock && _iOwn){ try{ _courtLock.remove(); }catch(e){} } });
 window.addEventListener('pageshow', e=>{ if(e.persisted && courtKey) location.reload(); });
 function claimCourt(){
   _courtLock = _db.ref((/github\.io$/.test(location.hostname) ? 'games/_config_test/courts/' : 'games/_config/courts/')+courtKey+'/lock');
@@ -1859,7 +1861,9 @@ function claimCourt(){
   const watch = ()=>{
     _courtLock.onDisconnect().remove();
     _courtLock.on('value', snap=>{
+      if(_courtLeaving) return;
       const v = snap.val();
+      if(v && v.sid === SID) _iOwn = true;
       if(v && v.sid !== SID){ leaveCourt(courtKey+' 賽場已被其他裝置接管，已回到選擇畫面'); }
       else if(!v){   /* 斷線重連後鎖被伺服器清掉了：重新占回；占不到就代表被別人先用 */
         _courtLock.transaction(cur=>cur ? undefined : mine(), (err, ok)=>{
