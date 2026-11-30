@@ -1229,6 +1229,14 @@ function changePeriod(d){ if(courtKey) return; S.period=Math.max(1,S.period+d); 
 function toggleSwapSides(){
   const on = document.body.classList.toggle('swap-teams');
   try{ localStorage.setItem('ds_swap_teams', on ? '1' : '0'); }catch(e){}
+  syncDefKeyLabels();
+}
+/* 防守違規鍵位置固定（A左／L右），換邊後按鈕上的按鍵標示跟著改 */
+function syncDefKeyLabels(){
+  const sw=document.body.classList.contains('swap-teams');
+  const b=document.querySelector('.fw-b3 .ev-key'), a=document.querySelector('.fw-a3 .ev-key');
+  if(b) b.textContent = sw?'L':'A';
+  if(a) a.textContent = sw?'A':'L';
 }
 
 function resetAll(){
@@ -1314,10 +1322,10 @@ document.addEventListener('keydown',e=>{
      A=外側左　D=內側左　‖　J=內側右　L=外側右，手指位置跟畫面位置一致 */
   if(k==='w'&&!hwScoreLocked()) score('a1',1);
   if(k==='i'&&!hwScoreLocked()) score('b1',1);
-  if(k==='a') score('b3',1);
+  if(k==='a') score(gamepadKey('b3'),1); /* A＝畫面左邊那隊的防守違規（預設是b3，換邊後翻成a3） */
   if(k==='d') score('a2',1);
   if(k==='j') score('b2',1);
-  if(k==='l') score('a3',1);
+  if(k==='l') score(gamepadKey('a3'),1); /* L＝畫面右邊那隊的防守違規 */
   if(k==='r') recordGame();
 });
 
@@ -1403,21 +1411,65 @@ function simHw(){
     playBuzzer(); toast('模擬結束（已預聽時間到語音）');
   },1000);
 }
-async function toggleSerial(){
+/* 計分器連線狀態：大橫幅（連線中／已連線／未連線）＋頁面上方常駐小標示 */
+let _hwManual=false;   /* 使用者按過「中斷計分器」：不再自動重連 */
+function hwUi(state,msg){
+  let b=document.getElementById('hwBanner'), c=document.getElementById('hwChip');
+  if(!b){
+    b=document.createElement('div'); b.id='hwBanner';
+    b.style.cssText='position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100000;max-width:94vw;padding:14px 24px;border-radius:14px;color:#fff;font-weight:900;font-size:clamp(1.1rem,3vw,1.9rem);text-align:center;line-height:1.5;box-shadow:0 10px 36px rgba(0,0,0,.65);display:none';
+    document.body.appendChild(b);
+    c=document.createElement('div'); c.id='hwChip';
+    c.style.cssText='position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:9000;padding:3px 12px;border-radius:20px;color:#fff;font-weight:800;font-size:.8rem;cursor:pointer;white-space:nowrap';
+    c.onclick=()=>{ if(!_hwPort) toggleSerial(); };
+    document.body.appendChild(c);
+  }
+  clearTimeout(hwUi._t);
+  const bn='style="font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer"';
+  const chip=(on)=>{ c.textContent=on?'● 計分器已連線':'● 計分器未連線'; c.style.background=on?'#15803d':'#b91c1c'; };
+  const show=(bg,html)=>{ b.style.background=bg; b.innerHTML=html; b.style.display='block'; };
+  if(state==='connecting'){ show('#b45309','⏳ 正在自動連線計分器…'); chip(false); }
+  else if(state==='ok'){ show('#15803d','✔ 計分器已連線'); chip(true); hwUi._t=setTimeout(()=>{ b.style.display='none'; },3000); }
+  else if(state==='skip'||state==='off'){ b.style.display='none'; chip(false); }
+  else if(state==='unsupported'){ show('#b91c1c','⚠ 此瀏覽器不支援連線計分器<br><small>請改用 Chrome 或 Edge</small>'); chip(false); }
+  else { /* need／lost */
+    const head=state==='lost'?'⚠ 計分器連線中斷':'⚠ 尚未連線計分器';
+    show('#b91c1c',head+'<br><small style="font-weight:700">'+(msg||'得分只能由計分器輸入')+'</small><br>'+
+      '<button '+bn+' style="background:#fff;color:#b91c1c;font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer" onclick="toggleSerial()">連線計分器</button>'+
+      '<button '+bn+' style="background:rgba(255,255,255,.2);color:#fff;font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer" onclick="hwUi(\'skip\')">略過</button>');
+    chip(false);
+  }
+}
+async function toggleSerial(autoPort){
   const btn=document.getElementById('serialBtn');
-  if(_hwPort){ try{await _hwReader.cancel()}catch(e){} return; }
-  if(!('serial' in navigator)){ toast('請用 Chrome 或 Edge 開啟'); return; }
-  try{ _hwPort=await navigator.serial.requestPort(); await _hwPort.open({baudRate:115200}); }
-  catch(e){ _hwPort=null; if(e.name!=='NotFoundError') toast('計分器連線失敗：'+(e.message||e.name)+'（序列埠被其他分頁佔用時會失敗）'); return; }
-  _hwBuf=[]; _hwPrev=null; _hwSt=null; btn.textContent='中斷計分器'; setHwOn(true); toast('計分器已連線（得分由遙控端輸入，畫面只留違規按鈕）');
+  if(_hwPort){ _hwManual=true; try{await _hwReader.cancel()}catch(e){} return; }
+  if(!('serial' in navigator)){ toast('請用 Chrome 或 Edge 開啟'); hwUi('unsupported'); return; }
+  _hwManual=false;
+  try{ _hwPort=autoPort||await navigator.serial.requestPort(); await _hwPort.open({baudRate:115200}); }
+  catch(e){ _hwPort=null; if(e.name!=='NotFoundError'){ toast('計分器連線失敗：'+(e.message||e.name)+'（序列埠被其他分頁佔用時會失敗）'); hwUi('need','連線失敗：序列埠可能被其他分頁占用'); } else if(!autoPort){ /* 使用者取消選擇視窗：保持原本提示 */ } return false; }
+  _hwBuf=[]; _hwPrev=null; _hwSt=null; btn.textContent='中斷計分器'; setHwOn(true); hwUi('ok'); toast('計分器已連線（得分由遙控端輸入，畫面只留違規按鈕）');
   try{
     _hwReader=_hwPort.readable.getReader();
     for(;;){ const {value,done}=await _hwReader.read(); if(done)break; if(value)hwFeed(value); }
   }catch(e){ toast('計分器連線中斷'); }
   try{_hwReader.releaseLock()}catch(e){}
   try{await _hwPort.close()}catch(e){}
-  _hwPort=null; btn.textContent='連線計分器'; setHwOn(false);
+  _hwPort=null; btn.textContent='連線計分器'; setHwOn(false); hwUi(_hwManual?'off':'lost');
+  return true;
 }
+/* 自動連線：用先前授權過的序列埠（第一次仍需手動按「連線計分器」選一次）；USB 插回也會自動重連 */
+async function hwAuto(){
+  if(_hwPort||_hwManual||_sim) return;
+  if(!('serial' in navigator)){ hwUi('unsupported'); return; }
+  hwUi('connecting');
+  let ports=[]; try{ ports=await navigator.serial.getPorts(); }catch(e){}
+  for(const p of ports){ const r=await toggleSerial(p); if(r!==false) return; }
+  if(!_hwPort) hwUi('need', ports.length?'已授權的序列埠連不上（可能被其他分頁占用，或 USB 沒插好）':'第一次使用請按「連線計分器」選擇序列埠，之後會自動連線');
+}
+(function(){
+  const go=()=>{ setTimeout(hwAuto,600); try{ navigator.serial.addEventListener('connect',()=>{ if(!_hwPort&&!_hwManual) setTimeout(hwAuto,500); }); }catch(e){} };
+  if(document.readyState==='complete') go(); else window.addEventListener('load',go);
+})();
 
 /* ── 手把（Gamepad API）──
    預設對應＝自製STM32按鈕盒（經hardwaretester.com實測），這組預設值不要改動，現場那台靠它：
@@ -2455,7 +2507,7 @@ function toggleHistory(){
 }
 
 /* ── INIT ── */
-if(localStorage.getItem('ds_swap_teams')==='1') document.body.classList.add('swap-teams');
+if(localStorage.getItem('ds_swap_teams')==='1'){ document.body.classList.add('swap-teams'); syncDefKeyLabels(); }
 render();
 if(S.timerRunning) startTick();
 </script>
