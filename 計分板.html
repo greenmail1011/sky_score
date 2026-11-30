@@ -1464,7 +1464,7 @@ function qrTopInit(url){
     o.style.display='flex';
   };
 }
-(function(){ const go=()=>setTimeout(()=>{ try{ qrTopInit(audienceUrl()); }catch(e){} },900); if(document.readyState==='complete') go(); else window.addEventListener('load',go); })();
+/* 裁判頁不放頂端 QR（觀眾頁保留）；qrTopInit 函式留著備用 */
 function hwFrame(f){
   const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
   if(_hwSt!==st){ if(st===0x0b||(st===0x0c&&_hwSt!==0x0d)) closeFinalScoreModal(); /* 新的一局開始：關掉上一局的結算視窗（觀眾頁也跟著關） */
