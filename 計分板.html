@@ -1398,10 +1398,74 @@ function hwTimer(a,b,rem){ // 硬體狀態轉換 → 網頁計時器（以硬體
   } else return;
   renderTimer(); publish();
 }
+
+/* ── 開賽倒數大畫面：計分器進入「開賽前3秒」時，整個畫面蓋上超大的 3、2、1，最後閃一下 GO!。
+   裁判頁自己啟動；觀眾頁收到同步的 cdAt（開始倒數的時間）後，從「收到」那一刻起自己倒數，
+   不依賴兩台電腦的時鐘一致。點一下畫面或按 Esc 可以立刻關掉。 ── */
+let _cdT=null;
+function cdEl(){
+  let e=document.getElementById('cdOverlay');
+  if(e) return e;
+  e=document.createElement('div'); e.id='cdOverlay';
+  e.style.cssText='position:fixed;inset:0;z-index:99990;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.92);color:#fff;cursor:pointer;user-select:none';
+  e.innerHTML='<div id="cdTop" style="font-size:clamp(1.6rem,6vw,4.5rem);font-weight:900;letter-spacing:.3em;margin-bottom:1vh">比賽即將開始</div>'+
+              '<div id="cdNum" style="font-size:min(62vh,52vw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums"></div>';
+  e.onclick=cdStop;
+  const st=document.createElement('style');
+  st.textContent='@keyframes cdPop{0%{transform:scale(1.9);opacity:.15}35%{transform:scale(1);opacity:1}100%{transform:scale(.92);opacity:1}}';
+  document.head.appendChild(st);
+  document.body.appendChild(e);
+  return e;
+}
+function cdStop(){ clearInterval(_cdT); _cdT=null; const e=document.getElementById('cdOverlay'); if(e) e.style.display='none'; }
+function cdRun(){
+  clearInterval(_cdT);
+  const e=cdEl(), num=document.getElementById('cdNum'), top=document.getElementById('cdTop');
+  const t0=Date.now(); let last='';
+  e.style.display='flex';
+  const step=()=>{
+    const ms=Date.now()-t0, n=3-Math.floor(ms/1000);
+    let txt, col;
+    if(n>=1){ txt=String(n); col=n===3?'#fbbf24':(n===2?'#fb923c':'#f87171'); }
+    else if(ms<5000){ txt='GO!'; col='#4ade80'; top.textContent=''; }
+    else { cdStop(); return; }
+    if(txt!==last){
+      last=txt; num.textContent=txt; num.style.color=col; num.style.textShadow='0 0 6vmin '+col;
+      num.style.animation='none'; void num.offsetWidth; num.style.animation='cdPop .95s ease-out';
+    }
+  };
+  step(); _cdT=setInterval(step,100);
+}
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') cdStop(); });
+
+/* ── 頂端列 QR：掃了用手機看唯讀的觀眾畫面；點一下放大成大 QR（投影給現場掃） ── */
+function qrTopInit(url){
+  const hd=document.querySelector('header'); if(!hd||!window.QRCode||document.getElementById('qrTop')) return;
+  const box=document.createElement('div'); box.id='qrTop';
+  box.title='掃描用手機即時觀看（唯讀）｜點一下放大';
+  box.style.cssText='flex:none;margin-left:auto;background:#fff;padding:3px;border-radius:6px;cursor:pointer;line-height:0;width:max-content';
+  hd.appendChild(box);
+  const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  mk(box,64);
+  box.onclick=()=>{
+    let o=document.getElementById('qrBig');
+    if(!o){
+      o=document.createElement('div'); o.id='qrBig';
+      o.style.cssText='position:fixed;inset:0;z-index:99985;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:#fff;cursor:pointer';
+      o.innerHTML='<div style="font-size:clamp(1.4rem,4vw,3rem);font-weight:900">📱 掃描用手機即時觀看</div><div id="qrBigBox" style="background:#fff;padding:2vmin;border-radius:2vmin;line-height:0"></div><div style="font-size:clamp(1rem,2.5vw,1.6rem);opacity:.8">只能看，不能改分數與時間｜點一下關閉</div>';
+      o.onclick=()=>{ o.style.display='none'; };
+      document.body.appendChild(o);
+      mk(document.getElementById('qrBigBox'), Math.round(Math.min(innerWidth,innerHeight)*0.62));
+    }
+    o.style.display='flex';
+  };
+}
+(function(){ const go=()=>setTimeout(()=>{ try{ qrTopInit(audienceUrl()); }catch(e){} },900); if(document.readyState==='complete') go(); else window.addEventListener('load',go); })();
 function hwFrame(f){
   const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
-  if(_hwSt!==st){ if(st===0x0b){ playCue('start'); resetTimer(true); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
+  if(_hwSt!==st){ if(st===0x0b){ playCue('start'); resetTimer(true); S.cdAt=Date.now(); cdRun(); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
   else if(st===0x0c && S.timerRunning && Math.abs(calcRem()-f[5])>=2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); }
+  if(st===0x0c && _cdT) setTimeout(cdStop,700); /* 開賽了：GO! 再停留一下就收掉 */
   _hwSt=st;
   if(_hwPrev && (st===0x0c||st===0x0d)){
     for(const k in cur){ const d=cur[k]-_hwPrev[k]; if(d<0){ if(k[1]!=='2') score(k,d); } else for(let i=0;i<d;i++) hwUnit(k); }
@@ -2078,6 +2142,7 @@ function publish(){
       timerRunning:S.timerRunning,
       timerStartAt:S.timerStartAt || 0,   /* ← null 不能存 Firebase，改 0 */
       timerDuration:S.timerDuration,
+      cdAt:S.cdAt||0,   /* 開賽倒數開始時間，觀眾頁據此顯示大倒數 */
       teamA:S.teamA, teamB:S.teamB,
       eventTitle:S.eventTitle,
       _ts: Date.now()
