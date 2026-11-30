@@ -1262,6 +1262,9 @@ function syncDefKeyLabels(){
   const b=document.querySelector('.fw-b3 .ev-key'), a=document.querySelector('.fw-a3 .ev-key');
   if(b) b.textContent = sw?'L':'A';
   if(a) a.textContent = sw?'A':'L';
+  const a2=document.querySelector('.fw-a2 .ev-key'), b2=document.querySelector('.fw-b2 .ev-key');
+  if(a2) a2.textContent = sw?'J':'D';
+  if(b2) b2.textContent = sw?'D':'J';
 }
 
 function resetAll(){
@@ -1348,8 +1351,8 @@ document.addEventListener('keydown',e=>{
   if(k==='w'&&!hwScoreLocked()) score('a1',1);
   if(k==='i'&&!hwScoreLocked()) score('b1',1);
   if(k==='a') score(gamepadKey('b3'),1); /* A＝畫面左邊那隊的防守違規（預設是b3，換邊後翻成a3） */
-  if(k==='d') score('a2',1);
-  if(k==='j') score('b2',1);
+  if(k==='d') score(gamepadKey('a2'),1); /* D＝畫面左邊那隊的進攻違規（換邊後翻成b2） */
+  if(k==='j') score(gamepadKey('b2'),1); /* J＝畫面右邊那隊的進攻違規 */
   if(k==='l') score(gamepadKey('a3'),1); /* L＝畫面右邊那隊的防守違規 */
   if(k==='r') recordGame();
 });
