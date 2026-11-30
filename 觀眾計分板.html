@@ -678,13 +678,15 @@ document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') cdStop(); });
 function qrTopInit(url){
   const hd=document.querySelector('header'); if(!hd||!window.QRCode) return;
   const old=document.getElementById('qrTop'); if(old) old.remove();
-  const s=Math.max(64, Math.round(Math.min(190, innerWidth*0.13, innerHeight*0.27)));
-  const r=hd.getBoundingClientRect();
+  const pt=document.querySelector('.team-panel');
+  const r=hd.getBoundingClientRect(), topY=Math.round(r.bottom+6);
+  const room=pt?pt.getBoundingClientRect().top-topY-18:190; /* 不蓋到藍隊／紅隊框 */
+  const s=Math.max(56, Math.round(Math.min(190, innerWidth*0.13, room)));
   const box=document.createElement('div'); box.id='qrTop';
   box.title='掃描用手機即時觀看（唯讀）｜點一下放大';
-  box.style.cssText='position:fixed;right:8px;top:'+Math.round(r.bottom+6)+'px;z-index:9000;background:#fff;padding:5px;border-radius:8px;cursor:pointer;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+  box.style.cssText='position:fixed;right:8px;top:'+topY+'px;z-index:9000;background:#fff;padding:5px;border-radius:8px;cursor:pointer;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.5)';
   document.body.appendChild(box);
-  const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.L});
   mk(box,s);
   if(!window.__qrResize){ window.__qrResize=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>qrTopInit(window.__qrUrl),300); }); }
   window.__qrUrl=url;
@@ -702,7 +704,7 @@ function qrTopInit(url){
     o.style.display='flex';
   };
 }
-(function(){ const go=()=>setTimeout(()=>{ try{ qrTopInit(location.href); }catch(e){} },900); if(document.readyState==='complete') go(); else window.addEventListener('load',go); })();
+(function(){ const go=()=>setTimeout(()=>{ try{ qrTopInit(location.href.replace(/[^/?#]*(?=[?#]|$)/,'v.html')); }catch(e){} },900); if(document.readyState==='complete') go(); else window.addEventListener('load',go); })();
 let _cdSeen=0;
 function applyRemote(data){
   if(!data) return;
@@ -776,8 +778,8 @@ function handlePopup(){
     popupState.type === 'final' ? '⏱ 時間到！本局結算' : '本場比分確認中…';
   document.getElementById('popNameA').textContent = teamAName;
   document.getElementById('popNameB').textContent = teamBName;
-  document.getElementById('popFormulaA').textContent = '得分'+a1+' − 進攻犯規'+a2+' − 防守犯規'+a3;
-  document.getElementById('popFormulaB').textContent = '得分'+b1+' − 進攻犯規'+b2+' − 防守犯規'+b3;
+  document.getElementById('popFormulaA').textContent = '得分'+a1+' − 違規'+(a2+a3);
+  document.getElementById('popFormulaB').textContent = '得分'+b1+' − 違規'+(b2+b3);
   document.getElementById('popScoreA').textContent = aF;
   document.getElementById('popScoreB').textContent = bF;
   /* 勝負由本機用比分自己算，不用另外同步一個欄位（popup已經帶了a1~b3，資料一定夠） */

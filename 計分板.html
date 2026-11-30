@@ -1437,13 +1437,15 @@ document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') cdStop(); });
 function qrTopInit(url){
   const hd=document.querySelector('header'); if(!hd||!window.QRCode) return;
   const old=document.getElementById('qrTop'); if(old) old.remove();
-  const s=Math.max(64, Math.round(Math.min(190, innerWidth*0.13, innerHeight*0.27)));
-  const r=hd.getBoundingClientRect();
+  const pt=document.querySelector('.team-panel'), tb=document.getElementById('eventTitleBar');
+  const r=((tb&&tb.offsetHeight)?tb:hd).getBoundingClientRect(), topY=Math.round(r.top+4);
+  const room=pt?pt.getBoundingClientRect().top-topY-18:190; /* 不蓋到藍隊／紅隊框 */
+  const s=Math.max(56, Math.round(Math.min(190, innerWidth*0.13, room)));
   const box=document.createElement('div'); box.id='qrTop';
   box.title='掃描用手機即時觀看（唯讀）｜點一下放大';
-  box.style.cssText='position:fixed;right:8px;top:'+Math.round(r.top+4)+'px;z-index:9000;background:#fff;padding:5px;border-radius:8px;cursor:pointer;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+  box.style.cssText='position:fixed;right:8px;top:'+topY+'px;z-index:9000;background:#fff;padding:5px;border-radius:8px;cursor:pointer;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.5)';
   document.body.appendChild(box);
-  const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  const mk=(el,w)=>new QRCode(el,{text:url,width:w,height:w,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.L});
   mk(box,s);
   if(!window.__qrResize){ window.__qrResize=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>qrTopInit(window.__qrUrl),300); }); }
   window.__qrUrl=url;
@@ -1907,7 +1909,7 @@ requestAnimationFrame(pollGamepad);
 /* 分享給手機／其他人：一律是唯讀的觀眾頁（只能看，不能改分數與時間） */
 function audienceUrl(){
   const u = new URL(location.href);
-  u.pathname = u.pathname.replace(/[^/]*$/, '觀眾計分板.html');
+  u.pathname = u.pathname.replace(/[^/]*$/, 'v.html');  /* 短網址（v.html 會轉到觀眾頁），QR 比較簡單 */
   u.searchParams.set('game', viewId);   /* 只給觀眾碼，不洩漏操作碼 */
   return u.toString();
 }
@@ -2420,8 +2422,8 @@ function showFinalScoreModal(){
   const aF = S.a1-S.a2-S.a3, bF = S.b1-S.b2-S.b3;
   document.getElementById('fsNameA').textContent = teamLabel('a');
   document.getElementById('fsNameB').textContent = teamLabel('b');
-  document.getElementById('fsFormulaA').textContent = '得分'+S.a1+' − 進攻犯規'+S.a2+' − 防守犯規'+S.a3;
-  document.getElementById('fsFormulaB').textContent = '得分'+S.b1+' − 進攻犯規'+S.b2+' − 防守犯規'+S.b3;
+  document.getElementById('fsFormulaA').textContent = '得分'+S.a1+' − 違規'+(S.a2+S.a3);
+  document.getElementById('fsFormulaB').textContent = '得分'+S.b1+' − 違規'+(S.b2+S.b3);
   document.getElementById('fsScoreA').textContent = aF;
   document.getElementById('fsScoreB').textContent = bF;
   renderWinner('fs', aF, bF);
@@ -2534,8 +2536,8 @@ function showSubmitScoreModal(){
   }
   document.getElementById('ssNameA').textContent = teamLabel('a');
   document.getElementById('ssNameB').textContent = teamLabel('b');
-  document.getElementById('ssFormulaA').textContent = '得分'+S.a1+' − 進攻犯規'+S.a2+' − 防守犯規'+S.a3;
-  document.getElementById('ssFormulaB').textContent = '得分'+S.b1+' − 進攻犯規'+S.b2+' − 防守犯規'+S.b3;
+  document.getElementById('ssFormulaA').textContent = '得分'+S.a1+' − 違規'+(S.a2+S.a3);
+  document.getElementById('ssFormulaB').textContent = '得分'+S.b1+' − 違規'+(S.b2+S.b3);
   document.getElementById('ssScoreA').textContent = aF;
   document.getElementById('ssScoreB').textContent = bF;
   renderWinner('ss', aF, bF);
