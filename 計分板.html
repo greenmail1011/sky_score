@@ -799,6 +799,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div class="room-pill" id="roomPill" onclick="copyLink()">載入中...</div>
   <button class="sm-btn" onclick="openQrModal()">分享／加入</button>
   <button class="sm-btn audience-btn" onclick="copyAudienceLink()">複製觀眾連結</button>
+  <button class="sm-btn audience-btn" id="extScreenBtn" onclick="openOnExternal(this)">📺 開到外接螢幕</button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
   <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
@@ -1926,6 +1927,23 @@ function copyLink(){
 }
 /* 觀眾／大螢幕看的畫面：同一個房間碼，只是換一個純顯示、沒有按鈕的檔案，
    純文字排版所以不能整頁鏡像，改用它自己的紅藍位置對調鈕來調整順序即可 */
+/* 觀眾頁開到外接螢幕：Chrome／Edge 的視窗管理 API，第一次要允許「管理所有螢幕上的視窗」；必須由點擊觸發 */
+async function openOnExternal(btn){
+  const say=t=>{ if(!btn) return; const o=btn.dataset.o||btn.textContent; btn.dataset.o=o; btn.textContent=t; setTimeout(()=>{ btn.textContent=o; },3500); };
+  const url=audienceUrl();
+  let ext=null;
+  try{
+    if(window.getScreenDetails){
+      const d=await window.getScreenDetails();
+      ext=d.screens.find(sc=>sc!==d.currentScreen&&sc.isPrimary===false)||d.screens.find(sc=>sc!==d.currentScreen)||null;
+    } else { say('此瀏覽器不支援，請用 Chrome／Edge'); }
+  }catch(e){ say('未允許螢幕權限，已改一般開啟'); }
+  const feat=ext?('left='+ext.availLeft+',top='+ext.availTop+',width='+ext.availWidth+',height='+ext.availHeight):'';
+  let w=null; try{ w=window.open(url,'droneAudienceDisplay',feat); }catch(e){}
+  if(!w){ say('視窗被擋住，請允許彈出視窗'); return; }
+  if(ext){ say('已開到外接螢幕（在該視窗點一下進全螢幕）'); try{ w.moveTo(ext.availLeft,ext.availTop); w.resizeTo(ext.availWidth,ext.availHeight); }catch(e){} }
+  else if(window.getScreenDetails) say('沒偵測到外接螢幕，已一般開啟');
+}
 async function copyAudienceLink(){
   const link = audienceUrl();
 
