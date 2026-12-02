@@ -830,12 +830,12 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 
     <div class="qr-box">
       <div id="qrcode"></div>
-      <div class="qr-code-id" id="qrGameId"></div>
+      <div class="qr-code-id" id="qrGameId" style="display:none"></div><!-- 房間碼太長、沒人會手打，不顯示 -->
       <div class="qr-hint">掃 QR Code 用手機即時觀看，只能看、不能改分數與時間</div>
     </div>
 
     <div class="modal-section">
-      <div class="modal-label">電腦／大螢幕：複製連結，貼到瀏覽器開啟（不用輸入房間碼）</div>
+      <div class="modal-label">電腦／大螢幕：複製連結，貼到瀏覽器開啟</div>
       <button class="modal-close" style="background:#fbbf24;color:#1a1200;font-size:1.1rem;font-weight:900;margin:6px 0 0" onclick="copyLink()">📋 複製連結</button>
       <div class="qr-hint">開啟的是唯讀觀眾畫面，只能看，不能改分數與時間</div>
     </div>
@@ -1283,6 +1283,7 @@ function changePeriod(d){ if(courtKey) return; S.period=Math.max(1,S.period+d); 
 function toggleSwapSides(){
   const on = document.body.classList.toggle('swap-teams');
   try{ localStorage.setItem('ds_swap_teams', on ? '1' : '0'); }catch(e){}
+  publish(); /* 通知觀眾計分板一起換邊 */
   syncDefKeyLabels();
 }
 /* 防守違規鍵位置固定（A左／L右），換邊後按鈕上的按鍵標示跟著改 */
@@ -2238,6 +2239,7 @@ function publish(){
       cdAt:S.cdAt||0, cdLen:S.cdLen||3,   /* 開賽倒數開始時間，觀眾頁據此顯示大倒數 */
       teamA:S.teamA, teamB:S.teamB,
       eventTitle:S.eventTitle,
+      swap: document.body.classList.contains('swap-teams') ? 1 : 0,   /* 紅藍左右對調：觀眾頁跟著換邊 */
       _ts: Date.now()
     };
     _stateRef.set(payload)
