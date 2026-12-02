@@ -1,7 +1,7 @@
 /* ── 富志科技｜版本號與更新紀錄（計分板.html、觀眾計分板.html 共用） ──
    每次新增或修改功能：改 APP_VERSION，並在 CHANGELOG 最上面加一筆（新版在前）。
    版本號格式：年.月.日.當天第幾版，方便對照交接紀錄追溯哪一版加了什麼。 */
-const APP_VERSION = '2026.12.02.28';
+const APP_VERSION = '2026.12.02.30';
 /* 素材授權標示（CC BY 須註明出處，顯示在「關於」視窗） */
 const CREDITS = [
   '開賽哨音：referee-whistle.wav by Pablo-F（freesound.org/s/90743），CC BY 3.0，已剪輯與調整音量',
@@ -9,6 +9,8 @@ const CREDITS = [
 /* 公司英文名稱：確認正式英文名後改這一行即可 */
 const COMPANY_EN = 'Fuzhi Technology';
 const CHANGELOG = [
+  { v:'2026.12.02.30', date:'2026-12-02', notes:'加入離線快取（sw.js）：有網路時開過一次後，斷網也能開啟、重新整理首頁、計分板、觀眾計分板，音效與 logo 也在快取裡。有網路時一律先抓最新版（3 秒沒回應改用快取）。' },
+  { v:'2026.12.02.29', date:'2026-12-02', notes:'外接螢幕本機直連：同一台電腦開的觀眾計分板直接從計分板收比分、計時、結算視窗（BroadcastChannel），不經網路，網路不穩或斷線時大螢幕也照樣即時更新；雲端同步照常給手機與其他電腦。觀眾頁會忽略比較舊的延遲資料。' },
   { v:'2026.12.02.28', date:'2026-12-02', notes:'歷史視窗表格縮窄（勝方改顯示藍勝／紅勝／平手、隊名可換行），明細按鈕不再被擠出畫面。首頁瀏覽器頁籤也跟著競賽標題變（計分板、觀眾計分板原本就會）。' },
   { v:'2026.12.02.27', date:'2026-12-02', notes:'「歷史」改成跳出視窗（與計分紀錄同樣式）：每場一列，列出兩隊得分、進攻違規、防守違規、總分與勝方；點「明細」再跳出該場逐筆加扣分；上方「⬇ 匯出 Excel」。' },
   { v:'2026.12.02.26', date:'2026-12-02', notes:'Excel 匯出改放在「歷史」：清單上方「⬇ 匯出 Excel」匯出最近 30 場各隊的得分、進攻違規、防守違規、總分與勝方；「計分紀錄」視窗只供查看，不再匯出。' },
@@ -129,3 +131,8 @@ const CHANGELOG = [
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/* 離線快取：讓斷網時也能開啟／重新整理頁面（只在 https 網站上啟用，本機直接開檔不啟用） */
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(e=>console.warn('離線快取註冊失敗', e)); });
+}

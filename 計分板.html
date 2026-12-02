@@ -2291,7 +2291,6 @@ function setSyncBadge(s, extra){
 /* publish：只包含有意義的值，null 改成 0 避免 Firebase 刪除欄位 */
 function publish(){
   localSave();
-  if(!_stateRef) return;
   clearTimeout(_pubTimer);
   _pubTimer = setTimeout(()=>{
     const payload = {
@@ -2308,6 +2307,8 @@ function publish(){
       swap: document.body.classList.contains('swap-teams') ? 1 : 0,   /* 紅藍左右對調：觀眾頁跟著換邊 */
       _ts: Date.now()
     };
+    _localPush('state', payload);   /* 同一台電腦的觀眾視窗（外接螢幕）直接收到，不必經過網路 */
+    if(!_stateRef) return;
     _stateRef.set(payload)
       .then(()=>{ _denied = false; setSyncBadge('connected'); })
       .catch(err=>{
@@ -2546,7 +2547,12 @@ function closeTeamModal(e){
 
 /* 結算／送出比分跳窗狀態，寫到獨立的_popupRef（跟一般state分開，見上方註解），
    同步給觀眾計分板.html跟著開關，計分板本身不理會遠端這個值 */
+/* 本機直連：同一台電腦開的觀眾計分板（外接螢幕）用 BroadcastChannel 直接收比分，
+   網路不穩或斷線時大螢幕照樣即時更新；雲端同步照常進行，給手機／其他電腦用 */
+let _lc=null;
+function _localPush(type,data){ try{ if(!_lc) _lc=new BroadcastChannel('ds_live_'+viewId); _lc.postMessage({type,data}); }catch(e){} }
 function publishPopup(value){
+  _localPush('popup', value);
   if(!_popupRef){ console.error('[Firebase] popup同步失敗：_popupRef尚未初始化'); return; }
   if(_viewPopupRef) _viewPopupRef.set(value).catch(()=>{});
   _popupRef.set(value).catch(err=>{
