@@ -1,10 +1,13 @@
 /* ── 富志科技｜版本號與更新紀錄（計分板.html、觀眾計分板.html 共用） ──
    每次新增或修改功能：改 APP_VERSION，並在 CHANGELOG 最上面加一筆（新版在前）。
    版本號格式：年.月.日.當天第幾版，方便對照交接紀錄追溯哪一版加了什麼。 */
-const APP_VERSION = '2026.12.02.6';
+const APP_VERSION = '2026.12.02.9';
 /* 公司英文名稱：確認正式英文名後改這一行即可 */
 const COMPANY_EN = 'Fuzhi Technology';
 const CHANGELOG = [
+  { v:'2026.12.02.9', date:'2026-12-02', notes:'開賽哨聲重做：加長到 1.25 秒、加入真實哨子的顫音，音量拉到接近最大（平均響度比上一版大約 12 dB）。首頁協會 logo 放大（最大 300px，依螢幕調整）。' },
+  { v:'2026.12.02.8', date:'2026-12-02', notes:'計分板的版權列移到底部按鈕列最右邊，不再蓋住「連線計分器」等按鈕；首頁與觀眾計分板維持右下角浮動。' },
+  { v:'2026.12.02.7', date:'2026-12-02', notes:'版權列改成科技風：膠囊形玻璃質感、青紫漸層外框與光暈、英文等寬字、呼吸燈小圓點，「關於」按鈕直接顯示版本號。首頁加上淡格線背景與 logo 光暈。' },
   { v:'2026.12.02.6', date:'2026-12-02', notes:'版權字樣加上英文：「© 富志科技 Fuzhi Technology　版權所有 All Rights Reserved｜關於 About」。' },
   { v:'2026.12.02.5', date:'2026-12-02', notes:'右下角版權字樣再放大（16–24px 依螢幕寬度）、白色粗體、加白框與深色底。' },
   { v:'2026.12.02.4', date:'2026-12-02', notes:'右下角改為「© 富志科技 版權所有｜關於」，字放大、加深色底，計分畫面與觀眾畫面（含全螢幕）都清楚可見。' },
@@ -18,21 +21,41 @@ const CHANGELOG = [
     if(document.getElementById('fzAboutModal')) return;
     const css = document.createElement('style');
     css.textContent = `
-      .fz-footer{position:fixed;right:12px;bottom:10px;z-index:9500;font-size:clamp(16px,1.3vw,24px);font-weight:900;color:#fff;
-        background:rgba(15,23,42,.92);border:2px solid rgba(255,255,255,.55);padding:6px 16px;border-radius:12px;letter-spacing:.5px;
-        box-shadow:0 4px 16px rgba(0,0,0,.55);pointer-events:none;user-select:none;font-family:inherit}
-      .fz-footer a{pointer-events:auto;color:#93c5fd;text-decoration:underline;cursor:pointer;margin-left:12px}
-      .fz-footer a:hover{color:#e2e8f0}
+      .fz-footer{position:fixed;right:14px;bottom:12px;z-index:9500;display:flex;align-items:center;gap:.75em;
+        font-size:clamp(13px,1.05vw,19px);color:#e2e8f0;padding:.55em 1.1em .55em .9em;border-radius:999px;
+        border:1px solid transparent;
+        background:linear-gradient(135deg,rgba(11,16,36,.86),rgba(30,27,75,.82)) padding-box,
+                   linear-gradient(90deg,#22d3ee,#818cf8,#c084fc) border-box;
+        -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+        box-shadow:0 0 22px rgba(34,211,238,.22),0 6px 20px rgba(0,0,0,.45);
+        pointer-events:none;user-select:none;font-family:system-ui,"Noto Sans TC",sans-serif;white-space:nowrap}
+      .fz-dot{width:.55em;height:.55em;border-radius:50%;background:#22d3ee;box-shadow:0 0 8px #22d3ee;animation:fzPulse 2.4s ease-in-out infinite}
+      @keyframes fzPulse{0%,100%{opacity:1}50%{opacity:.35}}
+      .fz-brand{font-weight:900;letter-spacing:.08em;color:#fff}
+      .fz-en{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:700;font-size:.78em;letter-spacing:.22em;
+        background:linear-gradient(90deg,#67e8f9,#a5b4fc,#d8b4fe);-webkit-background-clip:text;background-clip:text;color:transparent}
+      .fz-sep{width:1px;height:1.1em;background:linear-gradient(#22d3ee00,#818cf8,#22d3ee00)}
+      .fz-rights{font-size:.74em;letter-spacing:.12em;color:#94a3b8}
+      .fz-rights b{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:600}
+      .fz-footer a{pointer-events:auto;cursor:pointer;text-decoration:none;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+        font-size:.74em;font-weight:700;letter-spacing:.08em;color:#a5f3fc;padding:.3em .8em;border-radius:999px;
+        border:1px solid rgba(103,232,249,.45);background:rgba(34,211,238,.08);transition:.15s}
+      .fz-footer a:hover{background:rgba(34,211,238,.22);color:#fff;box-shadow:0 0 12px rgba(34,211,238,.5)}
+      @media (max-width:760px){ .fz-rights,.fz-sep{display:none} }
+      /* 計分板：放進底部按鈕列的最右邊，不蓋住按鈕 */
+      .fz-footer.fz-inline{position:static;margin-left:auto;flex-shrink:0;box-shadow:0 0 14px rgba(34,211,238,.2);
+        font-size:clamp(12px,.85vw,15px);padding:.45em 1em .45em .8em}
+      .fz-inline .fz-rights b{display:none}
       .fz-about{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;
         z-index:100500;opacity:0;pointer-events:none;transition:opacity .2s}
       .fz-about.open{opacity:1;pointer-events:auto}
-      .fz-about-box{background:#0e0e24;border:1px solid #1e1e40;border-radius:16px;padding:20px;max-width:380px;width:90%;
+      .fz-about-box{background:linear-gradient(135deg,#0b1024,#1e1b4b) padding-box,linear-gradient(90deg,#22d3ee,#818cf8,#c084fc) border-box;border:1px solid transparent;box-shadow:0 0 40px rgba(34,211,238,.2);border-radius:16px;padding:20px;max-width:380px;width:90%;
         display:flex;flex-direction:column;gap:12px;color:#e2e8f0}
       .fz-about-title{font-size:16px;font-weight:900}
       .fz-about-label{font-size:11px;font-weight:900;color:#64748b;letter-spacing:.8px}
-      .fz-about-ver{font-size:15px;font-weight:900;color:#60a5fa}
+      .fz-about-ver{font-size:18px;font-weight:900;font-family:ui-monospace,'SF Mono',Menlo,monospace;letter-spacing:.06em;background:linear-gradient(90deg,#67e8f9,#a5b4fc,#d8b4fe);-webkit-background-clip:text;background-clip:text;color:transparent}
       .fz-about-log{display:flex;flex-direction:column;gap:10px;max-height:40vh;overflow-y:auto}
-      .fz-about-item{border-left:2px solid #1e1e40;padding-left:10px}
+      .fz-about-item{border-left:2px solid #818cf8;padding-left:10px}
       .fz-about-item b{font-size:12px}
       .fz-about-item span{font-size:11px;color:#64748b;margin-left:6px}
       .fz-about-item div{font-size:12px;color:#94a3b8;line-height:1.6;margin-top:2px}
@@ -42,8 +65,13 @@ const CHANGELOG = [
 
     const foot = document.createElement('div');
     foot.className = 'fz-footer';
-    foot.innerHTML = '© 富志科技 '+COMPANY_EN+'　版權所有 All Rights Reserved<a id="fzAboutLink">關於 About</a>';
-    document.body.appendChild(foot);
+    foot.innerHTML = '<span class="fz-dot"></span><span class="fz-brand">富志科技</span>'+
+      '<span class="fz-en">'+COMPANY_EN.toUpperCase()+'</span><span class="fz-sep"></span>'+
+      '<span class="fz-rights">© '+new Date().getFullYear()+' 版權所有<b> · ALL RIGHTS RESERVED</b></span>'+
+      '<a id="fzAboutLink">關於 · v'+APP_VERSION+'</a>';
+    const bar = document.querySelector('.bottom-bar');
+    if(bar){ foot.classList.add('fz-inline'); bar.appendChild(foot); }
+    else document.body.appendChild(foot);
 
     const m = document.createElement('div');
     m.className = 'fz-about'; m.id = 'fzAboutModal';

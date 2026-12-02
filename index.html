@@ -8,7 +8,12 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
   :root{ --bg:#0b1020; --sf:#151b2e; --bdr:#2a3350; --tx:#e8ecf8; --muted:#8a93b0; }
   *{ box-sizing:border-box; }
   body{ margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
-        gap:22px; padding:24px; background:var(--bg); color:var(--tx); font-family:system-ui,"Noto Sans TC",sans-serif; }
+        gap:22px; padding:24px; color:var(--tx);
+        background:
+          radial-gradient(circle at 50% 32%, rgba(34,211,238,.14), transparent 42%),
+          linear-gradient(rgba(129,140,248,.06) 1px, transparent 1px) 0 0/44px 44px,
+          linear-gradient(90deg, rgba(129,140,248,.06) 1px, transparent 1px) 0 0/44px 44px,
+          var(--bg); font-family:system-ui,"Noto Sans TC",sans-serif; }
   h1{ margin:0; font-size:clamp(1.4rem,4vw,2.2rem); }
   .sub{ color:var(--muted); font-size:.95rem; text-align:center; max-width:560px; line-height:1.6; }
   .msg{ background:#3b1d1d; border:1px solid #7f2a2a; color:#fecaca; padding:10px 16px; border-radius:10px; max-width:560px; text-align:center; display:none; }
@@ -31,7 +36,7 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
   .test{ color:var(--muted); font-size:.9rem; }
   .test a{ color:#818cf8; }
   /* 台灣無人機競技發展協會 logo：圖是白底正方形，裁成圓形就不會在深色背景露出白角 */
-  .logo{ width:clamp(110px,22vw,170px); height:auto; aspect-ratio:1; border-radius:50%; object-fit:cover; box-shadow:0 6px 24px rgba(0,0,0,.45); }
+  .logo{ width:clamp(170px,min(32vw,34vh),300px); height:auto; aspect-ratio:1; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px rgba(34,211,238,.35), 0 0 46px rgba(34,211,238,.35), 0 6px 24px rgba(0,0,0,.45); }
 </style></head>
 <body>
   <img class="logo" src="tucda_logo.png" alt="台灣無人機競技發展協會 TUCDA">
