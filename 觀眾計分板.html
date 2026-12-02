@@ -630,7 +630,9 @@ function setSyncBadge(s){
     offline:   ['離線','offline'],
     error:     ['連線失敗','error']
   };
-  const [t,c]=m[s]||m.offline;
+  _syncState=s;
+  let [t,c]=m[s]||m.offline;
+  if(Date.now()-_localAck<6000){ t = (s==='connected') ? '已同步 · 本機直連' : '本機直連'; c='connected'; }
   el.textContent = t;
   el.className='sync-badge '+c;
 }
@@ -708,7 +710,7 @@ function qrTopInit(url){
 (function(){ const go=()=>setTimeout(()=>{ try{ qrTopInit(location.href.replace(/[^/?#]*(?=[?#]|$)/,'v.html')); }catch(e){} },900); if(document.readyState==='complete') go(); else window.addEventListener('load',go); })();
 let _cdSeen=0;
 let _swapSeen;
-let _lastTs=0, _localSeen=0;
+let _lastTs=0, _localSeen=0, _localAck=0, _syncState='connecting';
 function applyRemote(data){
   if(!data) return;
   /* 本機直連正在運作時，延遲才到的較舊雲端資料不要蓋掉較新的（只在同一台電腦、時鐘一致時比較） */
@@ -876,7 +878,12 @@ try{
   const _live=new BroadcastChannel('ds_live_'+gameId);
   _live.onmessage=(e)=>{ const m=e.data||{};
     if(m.type==='state' && m.data){ _gotData=true; _localSeen=Date.now(); applyRemote(m.data); }
-    else if(m.type==='popup'){ applyPopup(m.data); } };
+    else if(m.type==='popup'){ _localSeen=Date.now(); applyPopup(m.data); }
+    else if(m.type==='ack'){ _localAck=Date.now(); setSyncBadge(_syncState); } };
+  /* 每 2 秒向同一台電腦的計分板問一次最新比分（hello）：重新整理、斷網中才開啟、漏收訊息都會補上；
+     計分板有回應就在右上角顯示「本機直連」，斷網時也看得出大螢幕是通的 */
+  const _hello=()=>{ try{ _live.postMessage({type:'hello', ts:_lastTs, pk:JSON.stringify(popupState||null)}); }catch(err){} };
+  setInterval(_hello,2000); _hello();
 }catch(e){ /* 不支援就只靠雲端同步 */ }
 
 /* ── 進場：網址帶房間碼就直接顯示，否則先顯示輸入畫面 ── */

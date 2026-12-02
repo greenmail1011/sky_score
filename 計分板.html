@@ -2549,8 +2549,39 @@ function closeTeamModal(e){
    同步給觀眾計分板.html跟著開關，計分板本身不理會遠端這個值 */
 /* 本機直連：同一台電腦開的觀眾計分板（外接螢幕）用 BroadcastChannel 直接收比分，
    網路不穩或斷線時大螢幕照樣即時更新；雲端同步照常進行，給手機／其他電腦用 */
-let _lc=null;
-function _localPush(type,data){ try{ if(!_lc) _lc=new BroadcastChannel('ds_live_'+viewId); _lc.postMessage({type,data}); }catch(e){} }
+let _lc=null, _lastPayload=null, _lastPopupVal=null, _localAudAt=0;
+function _lcGet(){
+  if(_lc) return _lc;
+  try{
+    _lc=new BroadcastChannel('ds_live_'+viewId);
+    /* 觀眾頁每 2 秒來問一次（hello）：回 ack 讓它知道直連正常，並把最新比分／跳窗補給它，
+       這樣觀眾頁重新整理、斷網中才打開、或漏收訊息，都能立刻拿到目前比分，不用等下一次加分 */
+    _lc.onmessage=(e)=>{ const m=e.data||{};
+      if(m.type==='hello'){
+        _localAudAt=Date.now();
+        try{
+          _lc.postMessage({type:'ack'});
+          if(_lastPayload && (!m.ts || _lastPayload._ts>m.ts)) _lc.postMessage({type:'state',data:_lastPayload});
+          if(m.pk!==JSON.stringify(_lastPopupVal||null)) _lc.postMessage({type:'popup',data:_lastPopupVal});
+        }catch(err){}
+        _localBadge();
+      } };
+  }catch(e){ _lc=null; }
+  return _lc;
+}
+function _localPush(type,data){
+  if(type==='state') _lastPayload=data; else if(type==='popup') _lastPopupVal=data;
+  try{ const c=_lcGet(); if(c) c.postMessage({type,data}); }catch(e){}
+}
+function _localBadge(){
+  const el=document.getElementById('syncBadge'); if(!el) return;
+  const on=Date.now()-_localAudAt<6000;
+  el.title = on ? '同一台電腦的觀眾計分板已直連（斷網也會即時更新）' : '';
+  const base=el.textContent.replace(/ ?· ?螢幕直連$/,'');
+  el.textContent = on ? base+' · 螢幕直連' : base;
+}
+setInterval(_localBadge,2000);
+_lcGet();
 function publishPopup(value){
   _localPush('popup', value);
   if(!_popupRef){ console.error('[Firebase] popup同步失敗：_popupRef尚未初始化'); return; }
