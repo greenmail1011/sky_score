@@ -1,10 +1,18 @@
 /* ── 富志科技｜版本號與更新紀錄（計分板.html、觀眾計分板.html 共用） ──
    每次新增或修改功能：改 APP_VERSION，並在 CHANGELOG 最上面加一筆（新版在前）。
    版本號格式：年.月.日.當天第幾版，方便對照交接紀錄追溯哪一版加了什麼。 */
-const APP_VERSION = '2026.12.02.9';
+const APP_VERSION = '2026.12.02.13';
+/* 素材授權標示（CC BY 須註明出處，顯示在「關於」視窗） */
+const CREDITS = [
+  '開賽哨音：referee-whistle.wav by Pablo-F（freesound.org/s/90743），CC BY 3.0，已剪輯與調整音量',
+];
 /* 公司英文名稱：確認正式英文名後改這一行即可 */
 const COMPANY_EN = 'Fuzhi Technology';
 const CHANGELOG = [
+  { v:'2026.12.02.13', date:'2026-12-02', notes:'開賽哨音換成真實的傳統裁判哨錄音（約 2 秒長音，音量拉到最大）。首頁協會 logo 加上散發光芒的動態效果（旋轉光束＋呼吸光暈）。「關於」視窗加上素材授權標示。' },
+  { v:'2026.12.02.12', date:'2026-12-02', notes:'停用鍵盤空白鍵開始／暫停計時，避免誤按讓網頁計時和計分器不同步。' },
+  { v:'2026.12.02.11', date:'2026-12-02', notes:'計分板隱藏「時長」輸入框、「開始／暫停」按鈕與「10秒倒數開賽」按鈕（計時由計分器硬體控制）。' },
+  { v:'2026.12.02.10', date:'2026-12-02', notes:'觀眾計分板的版權列改放在畫面最底下獨立一條，計分格往上讓位，不再遮到紅隊數字與標籤。' },
   { v:'2026.12.02.9', date:'2026-12-02', notes:'開賽哨聲重做：加長到 1.25 秒、加入真實哨子的顫音，音量拉到接近最大（平均響度比上一版大約 12 dB）。首頁協會 logo 放大（最大 300px，依螢幕調整）。' },
   { v:'2026.12.02.8', date:'2026-12-02', notes:'計分板的版權列移到底部按鈕列最右邊，不再蓋住「連線計分器」等按鈕；首頁與觀眾計分板維持右下角浮動。' },
   { v:'2026.12.02.7', date:'2026-12-02', notes:'版權列改成科技風：膠囊形玻璃質感、青紫漸層外框與光暈、英文等寬字、呼吸燈小圓點，「關於」按鈕直接顯示版本號。首頁加上淡格線背景與 logo 光暈。' },
@@ -46,6 +54,9 @@ const CHANGELOG = [
       .fz-footer.fz-inline{position:static;margin-left:auto;flex-shrink:0;box-shadow:0 0 14px rgba(34,211,238,.2);
         font-size:clamp(12px,.85vw,15px);padding:.45em 1em .45em .8em}
       .fz-inline .fz-rights b{display:none}
+      /* 觀眾計分板：放在畫面最底下自己的一條，計分格往上讓位，不會蓋到任何數字 */
+      .fz-strip{flex-shrink:0;display:flex;justify-content:flex-end;padding:4px 14px 6px}
+      .fz-strip .fz-footer{position:static;box-shadow:0 0 14px rgba(34,211,238,.2)}
       .fz-about{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;
         z-index:100500;opacity:0;pointer-events:none;transition:opacity .2s}
       .fz-about.open{opacity:1;pointer-events:auto}
@@ -70,7 +81,9 @@ const CHANGELOG = [
       '<span class="fz-rights">© '+new Date().getFullYear()+' 版權所有<b> · ALL RIGHTS RESERVED</b></span>'+
       '<a id="fzAboutLink">關於 · v'+APP_VERSION+'</a>';
     const bar = document.querySelector('.bottom-bar');
+    const disp = document.getElementById('displayScreen');
     if(bar){ foot.classList.add('fz-inline'); bar.appendChild(foot); }
+    else if(disp){ const strip=document.createElement('div'); strip.className='fz-strip'; strip.appendChild(foot); disp.appendChild(strip); }
     else document.body.appendChild(foot);
 
     const m = document.createElement('div');
@@ -82,6 +95,7 @@ const CHANGELOG = [
         CHANGELOG.map(c=>`<div class="fz-about-item"><b>v${c.v}</b><span>${c.date}</span><div>${c.notes}</div></div>`).join('')
       }</div></div>
       <div style="font-size:11px;opacity:.7">© 富志科技 ${COMPANY_EN}　版權所有 All Rights Reserved</div>
+      <div style="font-size:10px;opacity:.55;line-height:1.5">${CREDITS.join('<br>')}</div>
       <button class="fz-about-close">關閉</button></div>`;
     document.body.appendChild(m);
 

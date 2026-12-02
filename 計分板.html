@@ -436,6 +436,8 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       color:var(--muted); padding:6px 18px; border-radius:8px; cursor:pointer;
       font-size:.78rem; font-weight:700; transition:all .12s; }
     .modal-close:hover { background:var(--bdr); color:var(--text); }
+    /* 計時改由計分器硬體控制：時長、開始／暫停、10秒倒數開賽 不顯示（元素保留，程式仍可更新它們） */
+    .timer-bar .dur-ctrl, #timerStartBtn, .timer-bar .arm10-btn { display:none !important; }
     .modal-actions { display:flex; gap:10px; justify-content:flex-end; }
     .modal-close.primary { background:rgba(251,191,36,.16); border-color:rgba(251,191,36,.75); color:var(--gold); }
     .modal-close.primary:hover { background:rgba(251,191,36,.3); }
@@ -635,7 +637,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       <input type="number" id="durationInput" value="3" min="1" max="99" onchange="setDuration(this.value)">
     </div>
     <button id="timerStartBtn" class="timer-btn go" onclick="toggleTimer()">▶ 開始 <span style="font-size:.58rem;opacity:.55;font-family:monospace;">Space</span></button>
-    <button class="timer-btn" style="background:#b45309;color:#fff" title="Arm your quads 倒數 10 秒，再 5-4-3-2-1-GO 後開始計時" onclick="startArm10()">⏱ 10秒倒數開賽</button>
+    <button class="timer-btn arm10-btn" style="background:#b45309;color:#fff" title="Arm your quads 倒數 10 秒，再 5-4-3-2-1-GO 後開始計時" onclick="startArm10()">⏱ 10秒倒數開賽</button>
   </div>
   <div id="timerDisplay">03:00</div>
   <div class="timer-side timer-right">
@@ -1395,7 +1397,7 @@ document.addEventListener('keydown',e=>{
   /* 用實體按鍵位置（e.code）判斷字母，中文輸入法開著也一樣有效 */
   const k = /^Key[A-Z]$/.test(e.code||'') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
   if(k==='f') toggleFullscreen();
-  if(e.key===' '||e.code==='Space'){e.preventDefault();toggleTimer();}
+  if(e.key===' '||e.code==='Space'){e.preventDefault(); /* 空白鍵不再控制計時（計時由計分器硬體控制）；仍攔下，避免按到畫面上有焦點的按鈕 */}
   if(e.key==='Escape'&&document.body.classList.contains('fs-mode')){
     document.body.classList.remove('fs-mode');
   }
