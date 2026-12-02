@@ -30,8 +30,11 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
   .court.busy .take{ display:inline; }
   .test{ color:var(--muted); font-size:.9rem; }
   .test a{ color:#818cf8; }
+  /* 台灣無人機競技發展協會 logo：圖是白底正方形，裁成圓形就不會在深色背景露出白角 */
+  .logo{ width:clamp(110px,22vw,170px); height:auto; aspect-ratio:1; border-radius:50%; object-fit:cover; box-shadow:0 6px 24px rgba(0,0,0,.45); }
 </style></head>
 <body>
+  <img class="logo" src="tucda_logo.png" alt="台灣無人機競技發展協會 TUCDA">
   <h1>選擇賽場</h1>
   <div class="sub">已有人使用中的賽場無法選擇，避免兩台計分板互相干擾。</div>
   <div class="msg" id="msg"></div>
@@ -105,4 +108,5 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
     const el = document.getElementById('msg'); el.textContent = '無法讀取賽場狀態：'+(err.code||err.message); el.style.display = 'block';
   });
   </script>
+  <script src="version.js"></script>
 </body></html>

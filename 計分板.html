@@ -631,7 +631,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <!-- ── TIMER BAR ── -->
 <div class="timer-bar">
   <div class="timer-side timer-left">
-    <div class="dur-ctrl">時長(分):
+    <div class="dur-ctrl">時長:
       <input type="number" id="durationInput" value="3" min="1" max="99" onchange="setDuration(this.value)">
     </div>
     <button id="timerStartBtn" class="timer-btn go" onclick="toggleTimer()">▶ 開始 <span style="font-size:.58rem;opacity:.55;font-family:monospace;">Space</span></button>
@@ -961,6 +961,8 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     </div>
   </div>
 </div>
+
+<script src="version.js"></script>
 
 <script>
 /* ── GAME ID ── */
@@ -1590,18 +1592,24 @@ function hwUi(state,msg){
     const head=state==='lost'?'⚠ 計分器連線中斷':'⚠ 尚未連線計分器';
     show('#b91c1c',head+'<br><small style="font-weight:700">'+(msg||'得分只能由計分器輸入')+'</small><br>'+
       '<button '+bn+' style="background:#fff;color:#b91c1c;font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer" onclick="toggleSerial()">連線計分器</button>'+
-      '<button '+bn+' style="background:rgba(255,255,255,.2);color:#fff;font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer" onclick="hwUi(\'skip\')">略過</button>');
+      '<button '+bn+' style="background:rgba(255,255,255,.2);color:#fff;font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer" onclick="hwUi(\'skip\')">略過</button>'+
+      '<div style="font-size:.85rem;font-weight:700;opacity:.9;margin-top:10px">接收器先插上 USB，跳出的清單裡選「USB Serial」或有 CH340／usbserial／COM 字樣的那一項。'+
+      '<a style="color:#fff;text-decoration:underline;cursor:pointer;margin-left:8px" onclick="toggleSerial(undefined,true)">清單沒有？顯示全部</a></div>');
     chip(false);
   }
 }
-async function toggleSerial(autoPort){
+/* 選序列埠時只列出常見的 USB 轉序列晶片，藍牙、debug-console 這類一般人不知道是什麼的項目就不會出現。
+   CH340(1A86) CP210x(10C4) FTDI(0403) PL2303(067B) STM32 USB(0483) ESP32 USB(303A)。
+   萬一接收器用的晶片不在名單內，橫幅有「清單沒有？顯示全部」可以改列全部。 */
+const USB_SERIAL_FILTERS=[0x1A86,0x10C4,0x0403,0x067B,0x0483,0x303A].map(v=>({usbVendorId:v}));
+async function toggleSerial(autoPort,showAll){
   const btn=document.getElementById('serialBtn');
   if(_hwPort){ _hwManual=true; try{await _hwReader.cancel()}catch(e){} return; }
   if(!('serial' in navigator)){ toast('請用 Chrome 或 Edge 開啟'); hwUi('unsupported'); return; }
   _hwManual=false;
-  try{ _hwPort=autoPort||await navigator.serial.requestPort(); await _hwPort.open({baudRate:115200}); }
+  try{ _hwPort=autoPort||await navigator.serial.requestPort(showAll?{}:{filters:USB_SERIAL_FILTERS}); await _hwPort.open({baudRate:115200}); }
   catch(e){ _hwPort=null; if(e.name!=='NotFoundError'){ toast('計分器連線失敗：'+(e.message||e.name)+'（序列埠被其他分頁佔用時會失敗）'); hwUi('need','連線失敗：序列埠可能被其他分頁占用'); } else if(!autoPort){ /* 使用者取消選擇視窗：保持原本提示 */ } return false; }
-  _hwBuf=[]; _hwPrev=null; _hwSt=null; btn.textContent='中斷計分器'; setHwOn(true); hwUi('ok'); toast('計分器已連線（得分由遙控端輸入，畫面只留違規按鈕）');
+  _hwBuf=[]; _hwPrev=null; _hwSt=null; btn.textContent='中斷計分器'; setHwOn(true); hwUi('ok'); { let vid=''; try{ const i=_hwPort.getInfo(); if(i.usbVendorId) vid='　[USB '+i.usbVendorId.toString(16).toUpperCase().padStart(4,'0')+':'+(i.usbProductId||0).toString(16).toUpperCase().padStart(4,'0')+']'; console.log('計分器序列埠', i); }catch(e){} toast('計分器已連線（得分由遙控端輸入，畫面只留違規按鈕）'+vid); }
   try{
     _hwReader=_hwPort.readable.getReader();
     for(;;){ const {value,done}=await _hwReader.read(); if(done)break; if(value)hwFeed(value); }
