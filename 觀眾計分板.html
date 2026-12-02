@@ -711,10 +711,12 @@ let _swapSeen;
 function applyRemote(data){
   if(!data) return;
   try{
-    /* 裁判端按「換邊」時跟著換；只在裁判端的值改變時才套用，所以這台螢幕之後仍可用自己的換邊鈕單獨調整 */
+    /* 觀眾和裁判面對面：觀眾畫面一律跟裁判畫面左右相反（裁判藍左 → 觀眾藍右）。
+       只在裁判端的值改變時套用，這台螢幕之後仍可用自己的換邊鈕單獨調整 */
     if(data.swap!==undefined && data.swap!==_swapSeen){
-      _swapSeen=data.swap; document.body.classList.toggle('swap-teams', !!data.swap);
-      try{ localStorage.setItem('ds_swap_teams_audience', data.swap ? '1' : '0'); }catch(e){}
+      _swapSeen=data.swap; const aud=!data.swap;
+      document.body.classList.toggle('swap-teams', aud);
+      try{ localStorage.setItem('ds_swap_teams_audience', aud ? '1' : '0'); }catch(e){}
     }
     /* 開賽倒數：只在「剛開始倒數、還沒開賽」時顯示，剛連上或重新整理時看到舊的值不會誤跳 */
     if(data.cdAt && data.cdAt!==_cdSeen){

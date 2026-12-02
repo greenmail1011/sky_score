@@ -444,6 +444,17 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 計時改由計分器硬體控制：時長、開始／暫停、10秒倒數開賽 不顯示（元素保留，程式仍可更新它們） */
     .timer-bar .dur-ctrl, #timerStartBtn, .timer-bar .arm10-btn { display:none !important; }
     .modal-actions { display:flex; gap:10px; justify-content:flex-end; }
+    .modal-box.log-box { max-width:1000px; width:94%; max-height:90vh; }
+    .log-sum { font-size:.85rem; color:var(--muted); } .log-sum b { color:var(--text); }
+    .log-wrap { overflow:auto; max-height:62vh; border:1px solid var(--bdr); border-radius:10px; }
+    .log-table { width:100%; border-collapse:collapse; font-size:.85rem; font-variant-numeric:tabular-nums; }
+    .log-table th { position:sticky; top:0; background:var(--sf2); color:var(--muted); font-weight:800; text-align:left; padding:8px 10px; white-space:nowrap; }
+    .log-table td { padding:6px 10px; border-bottom:1px solid var(--bdr); white-space:nowrap; color:var(--text); }
+    .log-table .ev-blue { color:#60a5fa; font-weight:800; } .log-table .ev-red { color:#f87171; font-weight:800; }
+    .log-table tr.ev-undone td { background:rgba(251,191,36,.10); } .log-table tr.ev-undone td:last-child { color:#fbbf24; font-weight:800; }
+    .log-table tr.ev-undo td { color:#94a3b8; }
+    .log-table tr.ev-mark td { text-align:left; color:var(--muted); background:rgba(255,255,255,.035); font-weight:800; }
+    .hist-log-btn { margin-left:6px; font-size:.65rem; padding:2px 8px; border-radius:6px; border:1px solid var(--bdr); background:var(--sf2); color:var(--text); cursor:pointer; }
     .modal-close.primary { background:rgba(251,191,36,.16); border-color:rgba(251,191,36,.75); color:var(--gold); }
     .modal-close.primary:hover { background:rgba(251,191,36,.3); }
     .final-score-hint { font-size:.72rem; color:var(--muted); text-align:center; }
@@ -806,11 +817,12 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 
 <!-- ── BOTTOM BAR ── -->
 <div class="bottom-bar">
-  <div class="room-pill" id="roomPill">載入中...</div>
+  <div class="room-pill" id="roomPill" style="display:none">載入中...</div><!-- 左上已有大「A 賽場」，不重複 -->
   <button class="sm-btn" onclick="openQrModal()">📱 分享觀眾連結</button>
   <button class="sm-btn audience-btn" onclick="copyAudienceLink()" style="display:none">複製觀眾連結</button><!-- 與「分享觀眾連結」「開到外接螢幕」重複，隱藏 -->
   <button class="sm-btn audience-btn" id="extScreenBtn" onclick="openOnExternal(this)">📺 開到外接螢幕</button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
+  <button class="sm-btn" onclick="openLogModal()">📋 計分紀錄</button>
   <button class="sm-btn" onclick="openGamepadModal()" style="display:none">手把設定</button>
   <button class="sm-btn" onclick="openKbModal()">鍵盤設定</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
@@ -967,6 +979,22 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     <div class="modal-actions">
       <button class="modal-close" onclick="closeSubmitScoreModal()">取消</button>
       <button class="modal-close primary" onclick="confirmSubmitScore()">確定送出</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 計分紀錄視窗 ── -->
+<div class="modal-backdrop" id="logModal" onclick="closeLogModal(event)">
+  <div class="modal-box log-box">
+    <div class="modal-title" id="logTitle">📋 本場計分紀錄</div>
+    <div class="log-sum" id="logSum"></div>
+    <div class="log-wrap"><table class="log-table">
+      <thead><tr><th>時間</th><th>比賽剩餘</th><th>事件</th><th>輸入方式</th><th>當下比分（藍：紅）</th><th>備註</th></tr></thead>
+      <tbody id="logBody"></tbody></table></div>
+    <div class="modal-actions">
+      <button class="modal-close" onclick="exportExcel('view')">⬇ 匯出 Excel（這一場）</button>
+      <button class="modal-close" onclick="exportExcel('all')">⬇ 匯出 Excel（最近 30 場）</button>
+      <button class="modal-close" onclick="closeLogModal()">關閉</button>
     </div>
   </div>
 </div>
@@ -1267,6 +1295,7 @@ const EVENT_LABELS = { a1:'藍得分', b1:'紅得分', b3:'紅防守違規', a2:
 function score(key,d){
   const prev=S[key]; S[key]=Math.max(0,prev+d);
   if(S[key]===prev) return;
+  evLog(key, S[key]-prev);
   if(d>0){
     if(key==='a1'||key==='b1') playGoal();
     else playFoul();
@@ -1276,6 +1305,25 @@ function score(key,d){
   }
   render(); publish();
 }
+/* ── 計分事件紀錄：每一次加分、違規、撤銷都記下時間、比賽剩餘、輸入方式、當下比分，方便追溯誤按 ──
+   存在這台電腦（localStorage，依房間分開），比賽結束時跟著結果一起存進雲端歷史。 */
+let _scoreSrc=null;
+function scoreBy(src,k,d){ _scoreSrc=src; try{ score(k,d); } finally{ _scoreSrc=null; } }
+const _evKey='ds_evlog_'+(gameId||'local');
+let _evLog=(()=>{ try{ return JSON.parse(localStorage.getItem(_evKey))||[]; }catch(e){ return []; } })();
+function _evSave(){ try{ if(_evLog.length>800) _evLog=_evLog.slice(-800); localStorage.setItem(_evKey, JSON.stringify(_evLog)); }catch(e){} }
+function _evRem(){ try{ return calcRem(); }catch(e){ return null; } }
+function _evAfter(){ if(_logView===null && document.getElementById('logModal').classList.contains('open')) renderLog(); }
+const EV_UNDO_WIN=15000; /* 加分後 15 秒內被撤銷 → 標示疑似誤按 */
+function evLog(k,d){
+  const e={t:Date.now(), rem:_evRem(), k, d, src:_scoreSrc||'畫面按鈕', a:S.a1-S.a2-S.a3, b:S.b1-S.b2-S.b3};
+  if(d<0){ for(let i=_evLog.length-1;i>=0;i--){ const p=_evLog[i]; if(p.mark) break;
+    if(p.k===k && p.d>0 && !p.undone){ if(e.t-p.t<=EV_UNDO_WIN){ p.undone=1; e.undo=1; } break; } } }
+  _evLog.push(e); _evSave(); _evAfter();
+}
+function evMark(text){ _evLog.push({t:Date.now(), rem:_evRem(), mark:text, a:S.a1-S.a2-S.a3, b:S.b1-S.b2-S.b3}); _evSave(); _evAfter(); }
+function evCurrent(){ let i=_evLog.length-1; for(;i>=0;i--) if(_evLog[i].mark==='開賽') break; return _evLog.slice(Math.max(0,i)); }
+
 function changePeriod(d){ if(courtKey) return; S.period=Math.max(1,S.period+d); render();publish(); }
 
 /* ── 紅藍位置對調（純本機顯示偏好，不同步到其他裝置） ── */
@@ -1301,7 +1349,7 @@ function resetAll(){
     ? '時間已經到了，這場應該已經打完並送出結果。\n\n重置比分會清掉這場的最終結果，確定要重置嗎？'
     : '確定重置所有比分嗎？';
   if(!confirm(msg)) return;
-  S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.period=courtIdx;
+  S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.period=courtIdx; evMark('重置比分');
   resetTimer(true); render();publish(); toast('比分已重置');
 }
 
@@ -1412,13 +1460,13 @@ document.addEventListener('keydown',e=>{
   }
   /* 六顆計分鍵照畫面上按鈕的左右位置排（違規排是 防守｜進攻 ‖ 進攻｜防守）：
      A=外側左　D=內側左　‖　J=內側右　L=外側右，手指位置跟畫面位置一致 */
-  if(k==='w'&&!hwScoreLocked()) score('a1',1);
-  if(k==='i'&&!hwScoreLocked()) score('b1',1);
+  if(k==='w'&&!hwScoreLocked()) scoreBy('鍵盤','a1',1);
+  if(k==='i'&&!hwScoreLocked()) scoreBy('鍵盤','b1',1);
   const kc=e.code||'';   /* 違規鍵可在「鍵盤設定」自訂（預設 A／D／J／L），左右指畫面位置，換邊後翻成另一隊 */
-  if(kc===KB.ldef) score(gamepadKey('b3'),1);
-  if(kc===KB.latt) score(gamepadKey('a2'),1);
-  if(kc===KB.ratt) score(gamepadKey('b2'),1);
-  if(kc===KB.rdef) score(gamepadKey('a3'),1);
+  if(kc===KB.ldef) scoreBy('鍵盤',gamepadKey('b3'),1);
+  if(kc===KB.latt) scoreBy('鍵盤',gamepadKey('a2'),1);
+  if(kc===KB.ratt) scoreBy('鍵盤',gamepadKey('b2'),1);
+  if(kc===KB.rdef) scoreBy('鍵盤',gamepadKey('a3'),1);
   if(k==='r') recordGame();
 });
 
@@ -1440,10 +1488,10 @@ const HW_COMBO=false; // 組合鍵備援已停用（防守違規一律用畫面�
 function hwScoreLocked(){ if(!document.body.classList.contains('hw-on')) return false; toast('得分請在遙控器上按（畫面已收折得分）'); return true; }
 function setHwOn(on){ document.body.classList.toggle('hw-on',on); }
 function hwUnit(k){ // 得分或進攻違規 +1：組合鍵開啟時，等 HW_WIN 毫秒看同隊另一個是否也 +1；關閉時立即入帳
-  if(!HW_COMBO){ score(k,1); return; }
+  if(!HW_COMBO){ scoreBy('計分器',k,1); return; }
   const o=k[0]+(k[1]==='1'?'2':'1');
-  if(_hwPend[o].length){ clearTimeout(_hwPend[o].shift()); score((k[0]==='a'?'b':'a')+'3',1); return; }
-  _hwPend[k].push(setTimeout(()=>{ _hwPend[k].shift(); score(k,1); },HW_WIN));
+  if(_hwPend[o].length){ clearTimeout(_hwPend[o].shift()); scoreBy('計分器',(k[0]==='a'?'b':'a')+'3',1); return; }
+  _hwPend[k].push(setTimeout(()=>{ _hwPend[k].shift(); scoreBy('計分器',k,1); },HW_WIN));
 }
 let _hwSt=null;
 function hwTimer(a,b,rem){ // 硬體狀態轉換 → 網頁計時器（以硬體剩餘秒數為準）
@@ -1537,12 +1585,12 @@ function qrTopInit(url){
 function hwFrame(f){
   const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
   if(_hwSt!==st){ if(st===0x0b||(st===0x0c&&_hwSt!==0x0d)) closeFinalScoreModal(); /* 新的一局開始：關掉上一局的結算視窗（觀眾頁也跟著關） */
-    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); S.cdLen=3; cdRun(3); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
+    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; evMark('開賽'); render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); S.cdLen=3; cdRun(3); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
   else if(st===0x0c && S.timerRunning && Math.abs(calcRem()-f[5])>=2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); }
   if(st===0x0c && _cdT) setTimeout(cdStop,700); /* 開賽了：GO! 再停留一下就收掉 */
   _hwSt=st;
   if(_hwPrev && (st===0x0c||st===0x0d)){
-    for(const k in cur){ const d=cur[k]-_hwPrev[k]; if(d<0){ if(k[1]!=='2') score(k,d); } else for(let i=0;i<d;i++) hwUnit(k); }
+    for(const k in cur){ const d=cur[k]-_hwPrev[k]; if(d<0){ if(k[1]!=='2') scoreBy('計分器',k,d); } else for(let i=0;i<d;i++) hwUnit(k); }
   }
   _hwPrev=cur;
 }
@@ -1941,11 +1989,11 @@ function resetGamepadMap(i){
 }
 function fireGamepadSlot(slot){
   if(slot.act==='timer'){ toggleTimer(); return; }
-  if(slot.act==='undoL'){ if(_gpLastKeyLeft){ score(_gpLastKeyLeft,-1); _gpLastKeyLeft=null; } return; }
-  if(slot.act==='undoR'){ if(_gpLastKeyRight){ score(_gpLastKeyRight,-1); _gpLastKeyRight=null; } return; }
+  if(slot.act==='undoL'){ if(_gpLastKeyLeft){ scoreBy('手把',_gpLastKeyLeft,-1); _gpLastKeyLeft=null; } return; }
+  if(slot.act==='undoR'){ if(_gpLastKeyRight){ scoreBy('手把',_gpLastKeyRight,-1); _gpLastKeyRight=null; } return; }
   const k = gamepadKey(slot.act);
   if(/^[ab]1$/.test(k) && hwScoreLocked()) return;
-  score(k,1);
+  scoreBy('手把',k,1);
   // 記實際加分的那個key，撤銷才不會受之後又對調影響
   if(slot.key.indexOf('left')===0) _gpLastKeyLeft = k; else _gpLastKeyRight = k;
 }
@@ -2081,7 +2129,7 @@ function showUndoToast(key){
   }
   el.classList.add('show');
   document.getElementById(btnId).onclick = ()=>{
-    score(key,-1);
+    scoreBy('撤銷提示',key,-1);
     el.classList.remove('show');
     clearTimeout(isBlue?_ttA:_ttB);
   };
@@ -2561,6 +2609,8 @@ function recordGame(){
     a1:S.a1, a2:S.a2, a3:S.a3, aF,
     b1:S.b1, b2:S.b2, b3:S.b3, bF
   };
+  evMark('比賽結束');
+  rec.log = evCurrent().map(e=>JSON.parse(JSON.stringify(e)));  /* 這場的加扣分明細一起存 */
   let historyTask;
   if(isOnline && _histRef){
     historyTask = _histRef.push(rec)
@@ -2691,10 +2741,12 @@ function confirmSubmitScore(){
   });
 }
 
+let _histRecords=[];
 function renderHistory(records){
+  _histRecords=records;
   const el = document.getElementById('historyInner');
   if(!records.length){ el.innerHTML='<div class="history-empty">尚無記錄，計時歸零後自動儲存</div>'; return; }
-  el.innerHTML = records.map(r=>{
+  el.innerHTML = records.map((r,idx)=>{
     const d = new Date(r.ts);
     const time = (d.getMonth()+1)+'/'+(d.getDate())+' '
       +String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
@@ -2714,6 +2766,7 @@ function renderHistory(records){
         <span class="hist-detail">(${r.b1}-${r.b2}-${r.b3})</span>
       </div>
       <span class="hist-winner ${winner}">${wLabel}</span>
+      ${r.log ? `<button class="hist-log-btn" onclick="showLog(${idx})">明細</button>` : ''}
     </div>`;
   }).join('');
 }
@@ -2730,6 +2783,81 @@ function toggleHistory(){
       snap.forEach(c=>records.unshift(c.val()));
       renderHistory(records);
     });
+  }
+}
+
+/* ── 計分紀錄視窗 ── */
+let _logView=null;  /* null＝本場（即時）；否則是歷史中的某一場 */
+function _hms(t){ const d=new Date(t); return [d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':'); }
+function _mmss(r){ return (r===null||r===undefined) ? '' : String(Math.floor(r/60)).padStart(2,'0')+':'+String(r%60).padStart(2,'0'); }
+function _evText(e){ return e.mark ? e.mark : (EVENT_LABELS[e.k]||e.k)+(e.d>0?' ＋'+e.d:' 撤銷'+(e.d<-1?' ×'+(-e.d):'')); }
+function _evNote(e){ return e.undone ? '⚠ 疑似誤按：'+(EV_UNDO_WIN/1000)+' 秒內被撤銷' : e.undo ? '撤銷上一筆' : ''; }
+function openLogModal(){ _logView=null; renderLog(); document.getElementById('logModal').classList.add('open'); }
+function showLog(idx){ _logView=_histRecords[idx]||null; if(!_logView) return; renderLog(); document.getElementById('logModal').classList.add('open'); }
+function closeLogModal(e){ if(!e || e.target.id==='logModal') document.getElementById('logModal').classList.remove('open'); }
+function renderLog(){
+  const v=_logView, log=v ? (v.log||[]) : evCurrent();
+  const tA=v ? (v.teamA||'藍隊') : teamLabel('a'), tB=v ? (v.teamB||'紅隊') : teamLabel('b');
+  document.getElementById('logTitle').textContent = v
+    ? '📋 計分明細　'+new Date(v.ts).toLocaleString('zh-TW',{hour12:false})+'　'+tA+' vs '+tB
+    : '📋 本場計分紀錄（即時）　'+tA+' vs '+tB;
+  const evs=log.filter(e=>!e.mark);
+  document.getElementById('logSum').innerHTML =
+    '共 <b>'+evs.length+'</b> 筆　加分／違規 <b>'+evs.filter(e=>e.d>0).length+'</b>　撤銷 <b>'+evs.filter(e=>e.d<0).length+
+    '</b>　<span style="color:#fbbf24">疑似誤按 <b>'+evs.filter(e=>e.undone).length+'</b></span>';
+  const rows=log.slice().reverse().map(e=> e.mark
+    ? `<tr class="ev-mark"><td>${_hms(e.t)}</td><td>${_mmss(e.rem)}</td><td colspan="4">— ${e.mark} —　比分 ${e.a} : ${e.b}</td></tr>`
+    : `<tr class="${e.undone?'ev-undone':e.d<0?'ev-undo':''}"><td>${_hms(e.t)}</td><td>${_mmss(e.rem)}</td>`+
+      `<td class="${e.k&&e.k[0]==='a'?'ev-blue':'ev-red'}">${_evText(e)}</td><td>${e.src||''}</td><td>${e.a} : ${e.b}</td><td>${_evNote(e)}</td></tr>`).join('');
+  document.getElementById('logBody').innerHTML = rows || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">這一場還沒有任何加扣分</td></tr>';
+}
+/* 匯出 Excel：用 SheetJS（第一次按時才從網路載入）；載不到（斷網）就改存成 Excel 也能開的 CSV */
+function _loadXLSX(){
+  if(window.XLSX) return Promise.resolve(true);
+  return new Promise(res=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload=()=>res(!!window.XLSX); sc.onerror=()=>res(false); document.head.appendChild(sc); setTimeout(()=>res(!!window.XLSX),10000); });
+}
+function _logRows(log, game){
+  return log.map(e=>{ const r={}; if(game) r['場次']=game;
+    Object.assign(r,{ '時間':new Date(e.t).toLocaleString('zh-TW',{hour12:false}), '比賽剩餘':_mmss(e.rem), '事件':_evText(e),
+      '隊伍':e.mark?'':(e.k&&e.k[0]==='a'?'藍':'紅'), '加減':e.mark?'':e.d, '輸入方式':e.src||'', '藍隊總分':e.a, '紅隊總分':e.b, '備註':e.mark?'':_evNote(e) });
+    return r; });
+}
+function _resultRow(r){
+  return { '結束時間':new Date(r.ts).toLocaleString('zh-TW',{hour12:false}), '賽場':(['A','B','C','D'][r.period-1]||r.period)+' 賽場',
+    '藍隊':r.teamA||'藍隊', '藍得分':r.a1, '藍進攻違規':r.a2, '藍防守違規':r.a3, '藍總分':r.aF,
+    '紅隊':r.teamB||'紅隊', '紅得分':r.b1, '紅進攻違規':r.b2, '紅防守違規':r.b3, '紅總分':r.bF,
+    '勝方':r.aF>r.bF?(r.teamA||'藍隊'):r.bF>r.aF?(r.teamB||'紅隊'):'平手', '明細筆數':(r.log||[]).filter(e=>!e.mark).length };
+}
+function _download(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+function _csv(rows){ if(!rows.length) return ''; const h=Object.keys(rows[0]); const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  return [h.map(q).join(',')].concat(rows.map(r=>h.map(k=>q(r[k])).join(','))).join('\r\n'); }
+async function exportExcel(scope){
+  const stamp=(d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0'))(new Date());
+  const court=courtKey?courtKey+'賽場':'測試房間';
+  let sheets=[];
+  if(scope==='all'){
+    if(!_histRef){ toast('尚未連上雲端，無法讀取歷史'); return; }
+    toast('讀取最近 30 場…');
+    const recs=[]; try{ const snap=await _histRef.limitToLast(30).once('value'); snap.forEach(c=>{ recs.unshift(c.val()); }); }catch(e){ toast('讀取歷史失敗：'+(e.code||e.message)); return; }
+    if(!recs.length){ toast('還沒有任何比賽紀錄'); return; }
+    let detail=[]; recs.forEach(r=>{ const g=new Date(r.ts).toLocaleString('zh-TW',{hour12:false})+' '+(r.teamA||'藍隊')+' vs '+(r.teamB||'紅隊'); detail=detail.concat(_logRows(r.log||[],g)); });
+    sheets=[['比賽結果',recs.map(_resultRow)],['計分明細',detail]];
+  } else {
+    const v=_logView, log=v?(v.log||[]):evCurrent();
+    if(!log.length){ toast('這一場還沒有紀錄可以匯出'); return; }
+    sheets=[['計分明細',_logRows(log)]]; if(v) sheets.unshift(['比賽結果',[_resultRow(v)]]);
+  }
+  const base='計分紀錄_'+court+'_'+(scope==='all'?'最近30場_':'')+stamp;
+  if(await _loadXLSX()){
+    const wb=XLSX.utils.book_new();
+    sheets.forEach(([n,rows])=>{ const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':'（無資料）'}]);
+      ws['!cols']=Object.keys(rows[0]||{a:1}).map(k=>({wch:Math.max(8,Math.min(40,k.length*2+4,Math.max(...rows.map(r=>String(r[k]??'').length))+4))}));
+      XLSX.utils.book_append_sheet(wb,ws,n); });
+    XLSX.writeFile(wb, base+'.xlsx'); toast('已匯出 Excel：'+base+'.xlsx');
+  } else {
+    sheets.forEach(([n,rows])=>_download(new Blob(['﻿'+_csv(rows)],{type:'text/csv;charset=utf-8'}), base+'_'+n+'.csv'));
+    toast('網路連不到 Excel 元件，已改存成 CSV（Excel 可直接開啟）');
   }
 }
 
