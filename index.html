@@ -107,6 +107,11 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
     };
   });
 
+  /* 頁籤文字跟著競賽標題（跟計分板共用同一個全域標題） */
+  db.ref(/github\.io$/.test(location.hostname) ? 'games/_config_test/eventTitle' : 'games/_config/eventTitle').on('value', snap=>{
+    const t=snap.val(); document.title = (t ? t+'｜' : '') + '選擇賽場';
+  });
+
   db.ref(CFG).on('value', snap=>{
     const v = snap.val() || {};
     ['A','B'].forEach(c=>{

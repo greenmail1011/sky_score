@@ -454,6 +454,12 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     .log-table tr.ev-undone td { background:rgba(251,191,36,.10); } .log-table tr.ev-undone td:last-child { color:#fbbf24; font-weight:800; }
     .log-table tr.ev-undo td { color:#94a3b8; }
     .log-table tr.ev-mark td { text-align:left; color:var(--muted); background:rgba(255,255,255,.035); font-weight:800; }
+    .hist-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .log-table .hs-num { text-align:center; color:var(--muted); }
+    #historyModal .log-table td, #historyModal .log-table th { padding:6px 7px; }
+    #historyModal .log-table td.ev-blue, #historyModal .log-table td.ev-red { white-space:normal; min-width:70px; max-width:150px; } .log-table .hs-tot { text-align:center; font-size:1rem; font-weight:900; }
+    .hist-export-btn { font-size:.75rem; font-weight:800; padding:4px 12px; border-radius:8px; border:1px solid #166534; background:#052e16; color:#4ade80; cursor:pointer; }
+    .hist-export-btn:hover { background:#14532d; color:#fff; }
     .hist-log-btn { margin-left:6px; font-size:.65rem; padding:2px 8px; border-radius:6px; border:1px solid var(--bdr); background:var(--sf2); color:var(--text); cursor:pointer; }
     .modal-close.primary { background:rgba(251,191,36,.16); border-color:rgba(251,191,36,.75); color:var(--gold); }
     .modal-close.primary:hover { background:rgba(251,191,36,.3); }
@@ -809,7 +815,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 </div><!-- .controls -->
 
 <!-- ── HISTORY PANEL ── -->
-<div class="history-panel" id="historyPanel">
+<div class="history-panel" id="historyPanel" style="display:none">
   <div class="history-inner" id="historyInner">
     <div class="history-empty">尚無記錄，計時歸零後自動儲存</div>
   </div>
@@ -983,6 +989,21 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   </div>
 </div>
 
+<!-- ── 歷史視窗 ── -->
+<div class="modal-backdrop" id="historyModal" onclick="closeHistoryModal(event)">
+  <div class="modal-box log-box">
+    <div class="modal-title">🏆 比賽歷史</div>
+    <div class="hist-tools"><span class="log-sum" id="histSum"></span><button class="hist-export-btn" onclick="exportExcel('all')">⬇ 匯出 Excel</button></div>
+    <div class="log-wrap"><table class="log-table">
+      <thead><tr><th>結束時間</th><th>賽場</th>
+        <th>藍隊</th><th>得分</th><th>進攻違規</th><th>防守違規</th><th>總分</th>
+        <th>紅隊</th><th>得分</th><th>進攻違規</th><th>防守違規</th><th>總分</th>
+        <th>勝方</th><th>明細</th></tr></thead>
+      <tbody id="histBody"></tbody></table></div>
+    <div class="modal-actions"><button class="modal-close" onclick="closeHistoryModal()">關閉</button></div>
+  </div>
+</div>
+
 <!-- ── 計分紀錄視窗 ── -->
 <div class="modal-backdrop" id="logModal" onclick="closeLogModal(event)">
   <div class="modal-box log-box">
@@ -992,8 +1013,6 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       <thead><tr><th>時間</th><th>比賽剩餘</th><th>事件</th><th>輸入方式</th><th>當下比分（藍：紅）</th><th>備註</th></tr></thead>
       <tbody id="logBody"></tbody></table></div>
     <div class="modal-actions">
-      <button class="modal-close" onclick="exportExcel('view')">⬇ 匯出 Excel（這一場）</button>
-      <button class="modal-close" onclick="exportExcel('all')">⬇ 匯出 Excel（最近 30 場）</button>
       <button class="modal-close" onclick="closeLogModal()">關閉</button>
     </div>
   </div>
@@ -2741,50 +2760,32 @@ function confirmSubmitScore(){
   });
 }
 
+/* ── 歷史：改成跳出視窗（跟「計分紀錄」同樣式），每場一列，可點「明細」看逐筆加扣分，上方可匯出 Excel ── */
 let _histRecords=[];
 function renderHistory(records){
   _histRecords=records;
-  const el = document.getElementById('historyInner');
-  if(!records.length){ el.innerHTML='<div class="history-empty">尚無記錄，計時歸零後自動儲存</div>'; return; }
-  el.innerHTML = records.map((r,idx)=>{
-    const d = new Date(r.ts);
-    const time = (d.getMonth()+1)+'/'+(d.getDate())+' '
-      +String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    const lbls=['A賽場','B賽場','C賽場','D賽場'];
-    const period = lbls[r.period-1]||r.period+'賽場';
-    let winner='draw', wLabel='平手';
-    if(r.aF > r.bF){ winner='blue'; wLabel=(r.teamA||'藍隊')+'勝'; }
-    else if(r.bF > r.aF){ winner='red'; wLabel=(r.teamB||'紅隊')+'勝'; }
-    return `<div class="hist-row">
-      <span class="hist-time">${time}</span>
-      <span class="hist-period">${period}</span>
-      <div class="hist-score">
-        <span class="hist-blue">${r.teamA||'藍隊'} ${r.aF}</span>
-        <span class="hist-detail">(${r.a1}-${r.a2}-${r.a3})</span>
-        <span class="hist-vs">:</span>
-        <span class="hist-red">${r.teamB||'紅隊'} ${r.bF}</span>
-        <span class="hist-detail">(${r.b1}-${r.b2}-${r.b3})</span>
-      </div>
-      <span class="hist-winner ${winner}">${wLabel}</span>
-      ${r.log ? `<button class="hist-log-btn" onclick="showLog(${idx})">明細</button>` : ''}
-    </div>`;
+  document.getElementById('histSum').innerHTML = records.length ? '最近 <b>'+records.length+'</b> 場（最新在最上面）' : '';
+  const lbls=['A','B','C','D'];
+  const rows=records.map((r,idx)=>{
+    const d=new Date(r.ts);
+    const time=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    const win = r.aF>r.bF ? '<span class="ev-blue">藍勝</span>' : r.bF>r.aF ? '<span class="ev-red">紅勝</span>' : '平手';
+    return `<tr><td>${time}</td><td>${lbls[r.period-1]||r.period} 賽場</td>
+      <td class="ev-blue">${r.teamA||'藍隊'}</td><td class="hs-num">${r.a1}</td><td class="hs-num">${r.a2}</td><td class="hs-num">${r.a3}</td><td class="hs-tot ev-blue">${r.aF}</td>
+      <td class="ev-red">${r.teamB||'紅隊'}</td><td class="hs-num">${r.b1}</td><td class="hs-num">${r.b2}</td><td class="hs-num">${r.b3}</td><td class="hs-tot ev-red">${r.bF}</td>
+      <td>${win}</td><td>${r.log ? `<button class="hist-log-btn" onclick="showLog(${idx})">明細</button>` : '<span style="color:var(--muted)">—</span>'}</td></tr>`;
   }).join('');
+  document.getElementById('histBody').innerHTML = rows || '<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">尚無紀錄，比賽結束後會自動儲存</td></tr>';
 }
-
-function toggleHistory(){
-  const panel = document.getElementById('historyPanel');
-  const btn   = document.getElementById('historyBtn');
-  const open  = panel.classList.toggle('open');
-  btn.textContent = open ? '收起' : '歷史';
-  if(open){
-    if(!_histRef){ renderHistory([]); return; }
-    _histRef.limitToLast(30).once('value', snap=>{
-      const records=[];
-      snap.forEach(c=>records.unshift(c.val()));
-      renderHistory(records);
-    });
-  }
+function toggleHistory(){  /* 底部「歷史」按鈕：打開歷史視窗 */
+  document.getElementById('historyModal').classList.add('open');
+  document.getElementById('histBody').innerHTML = '<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">讀取中…</td></tr>';
+  if(!_histRef){ renderHistory([]); return; }
+  _histRef.limitToLast(30).once('value', snap=>{
+    const records=[]; snap.forEach(c=>records.unshift(c.val())); renderHistory(records);
+  }, ()=>renderHistory([]));
 }
+function closeHistoryModal(e){ if(!e || e.target.id==='historyModal') document.getElementById('historyModal').classList.remove('open'); }
 
 /* ── 計分紀錄視窗 ── */
 let _logView=null;  /* null＝本場（即時）；否則是歷史中的某一場 */
@@ -2827,7 +2828,7 @@ function _resultRow(r){
   return { '結束時間':new Date(r.ts).toLocaleString('zh-TW',{hour12:false}), '賽場':(['A','B','C','D'][r.period-1]||r.period)+' 賽場',
     '藍隊':r.teamA||'藍隊', '藍得分':r.a1, '藍進攻違規':r.a2, '藍防守違規':r.a3, '藍總分':r.aF,
     '紅隊':r.teamB||'紅隊', '紅得分':r.b1, '紅進攻違規':r.b2, '紅防守違規':r.b3, '紅總分':r.bF,
-    '勝方':r.aF>r.bF?(r.teamA||'藍隊'):r.bF>r.aF?(r.teamB||'紅隊'):'平手', '明細筆數':(r.log||[]).filter(e=>!e.mark).length };
+    '勝方':r.aF>r.bF?(r.teamA||'藍隊'):r.bF>r.aF?(r.teamB||'紅隊'):'平手' };
 }
 function _download(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
 function _csv(rows){ if(!rows.length) return ''; const h=Object.keys(rows[0]); const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -2841,14 +2842,13 @@ async function exportExcel(scope){
     toast('讀取最近 30 場…');
     const recs=[]; try{ const snap=await _histRef.limitToLast(30).once('value'); snap.forEach(c=>{ recs.unshift(c.val()); }); }catch(e){ toast('讀取歷史失敗：'+(e.code||e.message)); return; }
     if(!recs.length){ toast('還沒有任何比賽紀錄'); return; }
-    let detail=[]; recs.forEach(r=>{ const g=new Date(r.ts).toLocaleString('zh-TW',{hour12:false})+' '+(r.teamA||'藍隊')+' vs '+(r.teamB||'紅隊'); detail=detail.concat(_logRows(r.log||[],g)); });
-    sheets=[['比賽結果',recs.map(_resultRow)],['計分明細',detail]];
+    sheets=[['比賽結果',recs.map(_resultRow)]];
   } else {
     const v=_logView, log=v?(v.log||[]):evCurrent();
     if(!log.length){ toast('這一場還沒有紀錄可以匯出'); return; }
     sheets=[['計分明細',_logRows(log)]]; if(v) sheets.unshift(['比賽結果',[_resultRow(v)]]);
   }
-  const base='計分紀錄_'+court+'_'+(scope==='all'?'最近30場_':'')+stamp;
+  const base=(scope==='all'?'比賽歷史_'+court+'_最近'+sheets[0][1].length+'場_':'計分紀錄_'+court+'_')+stamp;
   if(await _loadXLSX()){
     const wb=XLSX.utils.book_new();
     sheets.forEach(([n,rows])=>{ const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'':'（無資料）'}]);
