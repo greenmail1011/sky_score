@@ -89,6 +89,12 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 三戰兩勝：提醒操作者現在是系列賽第幾局、進來之前的戰績，避免跟單場比賽搞混 */
     .series-badge { background:rgba(99,102,241,.18); border:1px solid rgba(99,102,241,.5); color:#a5b4fc;
       font-size:.72rem; font-weight:800; padding:4px 10px; border-radius:20px; white-space:nowrap; }
+    /* 計分器狀態＋雲端同步合併成一顆：左半計分器、右半雲端 */
+    .status-pill { display:flex; align-items:stretch; border-radius:20px; overflow:hidden; border:1px solid var(--bdr); flex-shrink:0; }
+    .status-pill .hw-seg { display:flex; align-items:center; padding:5px 12px; font-size:.8rem; font-weight:900; color:#fff; white-space:nowrap; letter-spacing:.03em; }
+    .status-pill .hw-seg.on  { background:#15803d; }
+    .status-pill .hw-seg.off { background:#b91c1c; cursor:pointer; }
+    .status-pill .sync-badge { display:flex; align-items:center; border-radius:0 !important; border:0 !important; font-size:.8rem; padding:5px 12px; }
     .sync-badge { padding:3px 8px; border-radius:20px; font-size:.63rem; font-weight:700; border:1px solid transparent; white-space:nowrap; }
     .sync-badge.offline    { background:#111128; color:#475569; border-color:#1e1e40; }
     .sync-badge.connecting { background:#111128; color:#818cf8; border-color:#3730a3; }
@@ -331,9 +337,8 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     .bottom-bar::-webkit-scrollbar { display:none; }
     .room-pill { flex-shrink:0; background:var(--sf); border:1px solid var(--bdr); color:var(--muted);
       font-size:.8rem; font-family:monospace; padding:8px 12px; border-radius:8px;
-      cursor:pointer; white-space:nowrap; max-width:160px; overflow:hidden; text-overflow:ellipsis;
+      cursor:default; white-space:nowrap; max-width:160px; overflow:hidden; text-overflow:ellipsis;
       transition:border-color .2s; }
-    .room-pill:hover { border-color:#4f46e5; color:#818cf8; }
     .sm-btn { background:var(--sf2); border:1px solid var(--bdr); color:var(--text);
       padding:10px 16px; border-radius:8px; cursor:pointer; font-size:1rem; font-weight:600; white-space:nowrap; transition:all .12s; }
     .sm-btn:hover  { background:var(--bdr); color:var(--text); }
@@ -626,7 +631,10 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     <span class="team-tag red" id="headerTeamB" onclick="editTeam('b')" title="點擊修改隊名">紅隊</span>
   </div>
   <div id="seriesBadge" class="series-badge" style="display:none;"></div>
-  <div id="syncBadge" class="sync-badge connecting">連線中...</div>
+  <div class="status-pill" title="左：計分器（USB 接收器）連線狀態　右：雲端同步狀態">
+    <span id="hwChip" class="hw-seg off" onclick="if(!_hwPort) toggleSerial()">● 計分器未連線</span>
+    <div id="syncBadge" class="sync-badge connecting">連線中...</div>
+  </div>
   <a id="tourneyLinkBtn" href="賽程表.html" onclick="return goToSchedule(event)">賽程表</a>
 </header>
 
@@ -799,15 +807,15 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 
 <!-- ── BOTTOM BAR ── -->
 <div class="bottom-bar">
-  <div class="room-pill" id="roomPill" onclick="copyLink()">載入中...</div>
-  <button class="sm-btn" onclick="openQrModal()">分享／加入</button>
-  <button class="sm-btn audience-btn" onclick="copyAudienceLink()">複製觀眾連結</button>
+  <div class="room-pill" id="roomPill">載入中...</div>
+  <button class="sm-btn" onclick="openQrModal()">📱 分享觀眾連結</button>
+  <button class="sm-btn audience-btn" onclick="copyAudienceLink()" style="display:none">複製觀眾連結</button><!-- 與「分享觀眾連結」「開到外接螢幕」重複，隱藏 -->
   <button class="sm-btn audience-btn" id="extScreenBtn" onclick="openOnExternal(this)">📺 開到外接螢幕</button>
   <button class="sm-btn" id="historyBtn" onclick="toggleHistory()">歷史</button>
-  <button class="sm-btn" onclick="openGamepadModal()">手把設定</button>
+  <button class="sm-btn" onclick="openGamepadModal()" style="display:none">手把設定</button>
   <button class="sm-btn" onclick="openKbModal()">鍵盤設定</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
-  <button class="sm-btn" id="simBtn" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
+  <button class="sm-btn" id="simBtn" style="display:none" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
   <button class="sm-btn" onclick="openOfflineModal()">斷網說明</button>
   <button class="sm-btn danger" onclick="resetAll()">↺ 重置</button>
 </div>
@@ -999,8 +1007,8 @@ const courtIdx = courtKey==='B' ? 2 : 1;
 const SID = (()=>{ try{ let v=sessionStorage.getItem('ds_sid'); if(!v){ v=genRoomId(12); sessionStorage.setItem('ds_sid',v); } return v; }catch(e){ return genRoomId(12); } })();
 if(courtKey) document.body.classList.add('court-fixed', 'court-'+courtKey);
 document.getElementById('roomPill').textContent = courtKey
-  ? courtKey+' 賽場  ｜  點此複製手機觀看連結（唯讀）'
-  : '房間: '+gameId.slice(0,4)+'…  ｜  點此複製手機觀看連結（唯讀）';
+  ? courtKey+' 賽場'
+  : '測試房間 '+gameId.slice(0,4)+'…';
 
 /* ── STATE ── */
 const S = { a1:0,a2:0,a3:0,b1:0,b2:0,b3:0,period:1,
@@ -1061,7 +1069,8 @@ function beep(f,d,t='sine',v=.4,dl=0){
 }
 function playGoal()  { beep(880,.07);beep(1100,.07,'sine',.4,.09);beep(1320,.22,'sine',.5,.18); }
 function playFoul()  { beep(220,.12,'sawtooth',.5);beep(170,.22,'sawtooth',.4,.15); }
-function playBuzzer(){ [0,380,760].forEach(d=>setTimeout(()=>beep(440,.28,'square',.6),d)); playCue('end',null,1200); }
+/* 時間到：先吹一聲長哨（sounds/whistle.mp3，約 2 秒；載入失敗才退回三聲嗶），哨聲結束後再播「時間到」語音 */
+function playBuzzer(){ playCue('whistle',()=>[0,380,760].forEach(d=>setTimeout(()=>beep(440,.28,'square',.6),d))); playCue('end',null,2300); }
 function playWarn()  { beep(660,.1,'sine',.3); }
 /* 真人語音提示：讀 sounds/<name>.mp3；檔案不存在就用 fb 嗶聲備援（沒有備援就不出聲） */
 const _cue={};
@@ -1577,14 +1586,10 @@ function hwUi(state,msg){
     b=document.createElement('div'); b.id='hwBanner';
     b.style.cssText='position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:100000;max-width:94vw;padding:14px 24px;border-radius:14px;color:#fff;font-weight:900;font-size:clamp(1.1rem,3vw,1.9rem);text-align:center;line-height:1.5;box-shadow:0 10px 36px rgba(0,0,0,.65);display:none';
     document.body.appendChild(b);
-    c=document.createElement('div'); c.id='hwChip';
-    c.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:9000;padding:6px 24px;border-radius:30px;color:#fff;font-weight:900;font-size:clamp(1.1rem,2.2vw,1.7rem);letter-spacing:.06em;cursor:pointer;white-space:nowrap;border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.5)';
-    c.onclick=()=>{ if(!_hwPort) toggleSerial(); };
-    document.body.appendChild(c);
   }
   clearTimeout(hwUi._t);
   const bn='style="font-size:1rem;font-weight:900;padding:8px 20px;margin:10px 6px 0;border-radius:10px;border:0;cursor:pointer"';
-  const chip=(on)=>{ c.textContent=on?'● 計分器已連線':'● 計分器未連線'; c.style.background=on?'#15803d':'#b91c1c'; };
+  const chip=(on)=>{ if(!c) return; c.textContent=on?'● 計分器已連線':'● 計分器未連線'; c.className='hw-seg '+(on?'on':'off'); };
   const show=(bg,html)=>{ b.style.background=bg; b.innerHTML=html; b.style.display='block'; };
   if(state==='connecting'){ show('#b45309','⏳ 正在自動連線計分器…'); chip(false); }
   else if(state==='ok'){ show('#15803d','✔ 計分器已連線'); chip(true); hwUi._t=setTimeout(()=>{ b.style.display='none'; },3000); }

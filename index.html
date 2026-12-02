@@ -38,14 +38,14 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
   /* 台灣無人機競技發展協會 logo：圖是白底正方形，裁成圓形就不會在深色背景露出白角 */
   /* logo 呼吸燈：後面一層很淡的光暈，5 秒一次慢慢亮起再暗下，若有似無 */
   .logo-wrap{ position:relative; display:grid; place-items:center; margin:18px 0 6px; }
-  .logo-wrap::after{ content:''; position:absolute; inset:-14%; border-radius:50%; pointer-events:none;
-    background:radial-gradient(circle, rgba(56,189,248,.38) 0%, rgba(99,102,241,.16) 45%, transparent 70%);
-    filter:blur(18px); opacity:.18; animation:logoBreath 5s ease-in-out infinite; }
+  .logo-wrap::after{ content:''; position:absolute; inset:-20%; border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle, rgba(56,189,248,.6) 0%, rgba(99,102,241,.3) 45%, transparent 70%);
+    filter:blur(18px); opacity:.25; animation:logoBreath 5s ease-in-out infinite; }
   .logo-wrap .logo{ position:relative; z-index:1; animation:logoRing 5s ease-in-out infinite; }
-  @keyframes logoBreath{ 0%,100%{ opacity:.15; } 50%{ opacity:.55; } }
+  @keyframes logoBreath{ 0%,100%{ opacity:.22; transform:scale(.96); } 50%{ opacity:.9; transform:scale(1.04); } }
   @keyframes logoRing{
-    0%,100%{ box-shadow:0 0 0 2px rgba(125,211,252,.18), 0 0 18px rgba(34,211,238,.12), 0 6px 24px rgba(0,0,0,.45); }
-    50%   { box-shadow:0 0 0 2px rgba(125,211,252,.38), 0 0 34px rgba(34,211,238,.32), 0 6px 24px rgba(0,0,0,.45); } }
+    0%,100%{ box-shadow:0 0 0 2px rgba(125,211,252,.25), 0 0 20px rgba(34,211,238,.2), 0 6px 24px rgba(0,0,0,.45); }
+    50%   { box-shadow:0 0 0 3px rgba(165,230,253,.7), 0 0 50px rgba(34,211,238,.6), 0 6px 24px rgba(0,0,0,.45); } }
   @media (prefers-reduced-motion:reduce){ .logo-wrap::after,.logo-wrap .logo{ animation:none; } }
   .logo{ width:clamp(170px,min(32vw,34vh),300px); height:auto; aspect-ratio:1; border-radius:50%; object-fit:cover; box-shadow:0 0 0 3px rgba(34,211,238,.35), 0 0 46px rgba(34,211,238,.35), 0 6px 24px rgba(0,0,0,.45); }
 </style></head>

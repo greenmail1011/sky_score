@@ -1,7 +1,7 @@
 /* ── 富志科技｜版本號與更新紀錄（計分板.html、觀眾計分板.html 共用） ──
    每次新增或修改功能：改 APP_VERSION，並在 CHANGELOG 最上面加一筆（新版在前）。
    版本號格式：年.月.日.當天第幾版，方便對照交接紀錄追溯哪一版加了什麼。 */
-const APP_VERSION = '2026.12.02.14';
+const APP_VERSION = '2026.12.02.20';
 /* 素材授權標示（CC BY 須註明出處，顯示在「關於」視窗） */
 const CREDITS = [
   '開賽哨音：referee-whistle.wav by Pablo-F（freesound.org/s/90743），CC BY 3.0，已剪輯與調整音量',
@@ -9,6 +9,12 @@ const CREDITS = [
 /* 公司英文名稱：確認正式英文名後改這一行即可 */
 const COMPANY_EN = 'Fuzhi Technology';
 const CHANGELOG = [
+  { v:'2026.12.02.20', date:'2026-12-02', notes:'首頁的「關於」從置中的版權列拿出來，改成右下角淡淡的小字，滑鼠移上去才會變亮。' },
+  { v:'2026.12.02.19', date:'2026-12-02', notes:'首頁的版權列改成置中於畫面底部（計分板、觀眾計分板位置不變）。' },
+  { v:'2026.12.02.18', date:'2026-12-02', notes:'首頁 logo 呼吸燈加強：光暈更亮、範圍更大，亮起時會微微擴散，外圈亮邊更明顯（一樣 5 秒一次）。' },
+  { v:'2026.12.02.17', date:'2026-12-02', notes:'時間到改成吹一聲長哨（與開賽同一個傳統裁判哨），哨聲結束後再播「時間到」語音；原本的三聲電子嗶聲只在哨音檔載入失敗時備援。' },
+  { v:'2026.12.02.16', date:'2026-12-02', notes:'「計分器已連線」與「已同步」合併成右上角一顆狀態鈕：左半是計分器（綠＝已連線、紅＝未連線，點紅色可直接連線），右半是雲端同步狀態；拿掉畫面中間浮動的計分器狀態條。' },
+  { v:'2026.12.02.15', date:'2026-12-02', notes:'底部按鈕列整理：隱藏「模擬計分器」「手把設定」；觀眾連結相關的三個入口合併——左側賽場標籤只顯示賽場、不再點擊複製，「分享／加入」改名「📱 分享觀眾連結」（QR Code＋複製連結），拿掉重複的「複製觀眾連結」（開視窗功能由「開到外接螢幕」負責）。' },
   { v:'2026.12.02.14', date:'2026-12-02', notes:'首頁 logo 光芒改成若有似無的呼吸燈：拿掉旋轉光束，只留很淡的光暈，5 秒一次慢慢亮起再暗下。' },
   { v:'2026.12.02.13', date:'2026-12-02', notes:'開賽哨音換成真實的傳統裁判哨錄音（約 2 秒長音，音量拉到最大）。首頁協會 logo 加上散發光芒的動態效果（旋轉光束＋呼吸光暈）。「關於」視窗加上素材授權標示。' },
   { v:'2026.12.02.12', date:'2026-12-02', notes:'停用鍵盤空白鍵開始／暫停計時，避免誤按讓網頁計時和計分器不同步。' },
@@ -30,7 +36,7 @@ const CHANGELOG = [
     if(document.getElementById('fzAboutModal')) return;
     const css = document.createElement('style');
     css.textContent = `
-      .fz-footer{position:fixed;right:14px;bottom:12px;z-index:9500;display:flex;align-items:center;gap:.75em;
+      .fz-footer{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:9500;display:flex;align-items:center;gap:.75em;
         font-size:clamp(13px,1.05vw,19px);color:#e2e8f0;padding:.55em 1.1em .55em .9em;border-radius:999px;
         border:1px solid transparent;
         background:linear-gradient(135deg,rgba(11,16,36,.86),rgba(30,27,75,.82)) padding-box,
@@ -51,13 +57,17 @@ const CHANGELOG = [
         border:1px solid rgba(103,232,249,.45);background:rgba(34,211,238,.08);transition:.15s}
       .fz-footer a:hover{background:rgba(34,211,238,.22);color:#fff;box-shadow:0 0 12px rgba(34,211,238,.5)}
       @media (max-width:760px){ .fz-rights,.fz-sep{display:none} }
+      .fz-about-corner{position:fixed;right:14px;bottom:10px;z-index:9500;font-size:11px;letter-spacing:.06em;
+        font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#64748b;opacity:.45;cursor:pointer;
+        text-decoration:none;transition:opacity .2s,color .2s}
+      .fz-about-corner:hover{opacity:1;color:#a5f3fc}
       /* 計分板：放進底部按鈕列的最右邊，不蓋住按鈕 */
-      .fz-footer.fz-inline{position:static;margin-left:auto;flex-shrink:0;box-shadow:0 0 14px rgba(34,211,238,.2);
+      .fz-footer.fz-inline{position:static;transform:none;margin-left:auto;flex-shrink:0;box-shadow:0 0 14px rgba(34,211,238,.2);
         font-size:clamp(12px,.85vw,15px);padding:.45em 1em .45em .8em}
       .fz-inline .fz-rights b{display:none}
       /* 觀眾計分板：放在畫面最底下自己的一條，計分格往上讓位，不會蓋到任何數字 */
       .fz-strip{flex-shrink:0;display:flex;justify-content:flex-end;padding:4px 14px 6px}
-      .fz-strip .fz-footer{position:static;box-shadow:0 0 14px rgba(34,211,238,.2)}
+      .fz-strip .fz-footer{position:static;transform:none;box-shadow:0 0 14px rgba(34,211,238,.2)}
       .fz-about{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;
         z-index:100500;opacity:0;pointer-events:none;transition:opacity .2s}
       .fz-about.open{opacity:1;pointer-events:auto}
@@ -85,7 +95,11 @@ const CHANGELOG = [
     const disp = document.getElementById('displayScreen');
     if(bar){ foot.classList.add('fz-inline'); bar.appendChild(foot); }
     else if(disp){ const strip=document.createElement('div'); strip.className='fz-strip'; strip.appendChild(foot); disp.appendChild(strip); }
-    else document.body.appendChild(foot);
+    else {
+      /* 首頁：版權置中；「關於」從版權列拿出來，改成右下角一個淡淡的小字連結 */
+      document.body.appendChild(foot);
+      const a=foot.querySelector('#fzAboutLink'); a.remove(); a.className='fz-about-corner'; document.body.appendChild(a);
+    }
 
     const m = document.createElement('div');
     m.className = 'fz-about'; m.id = 'fzAboutModal';
