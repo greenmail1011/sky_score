@@ -53,8 +53,8 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     .role-badge.aud { background:#0e7490; }
     /* 回賽場選擇：只在賽場模式顯示 */
     .court-back { display:none; flex:none; font-weight:900; white-space:nowrap; cursor:pointer; border-radius:8px; padding:4px 12px;
-                  font-size:clamp(.85rem,1.8vw,1.1rem); background:#374151; color:#fff; border:2px solid rgba(255,255,255,.6); }
-    .court-back:hover { background:#4b5563; }
+                  font-size:clamp(.8rem,1.5vw,1rem); background:transparent; color:#cbd5e1; border:1px solid #475569; }
+    .court-back:hover { background:#1f2937; color:#fff; }
     body.court-fixed .court-back { display:inline-block; }
     header { flex-shrink:0; background:var(--sf); border-bottom:1px solid var(--bdr);
       padding:6px 12px;
@@ -617,18 +617,17 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 
 <!-- ── HEADER ── -->
 <header>
-  <div class="role-badge ref">🎛 裁判控分版</div>
-  <button class="court-back" onclick="backToCourtSelect()" title="釋放這個賽場並回到 A／B 賽場選擇">← 回賽場選擇</button>
+  <button class="court-back" onclick="backToCourtSelect()" title="釋放這個賽場並回到 A／B 賽場選擇">← 回賽場</button>
+  <div class="role-badge ref" style="display:none">🎛 裁判控分版</div>
   <div class="period-ctrl">
     <button class="icon-btn" onclick="changePeriod(-1)">◀</button>
     <div id="periodDisplay">A 賽場</div>
     <button class="icon-btn" onclick="changePeriod(1)">▶</button>
   </div>
   <div class="match-info">
-    <span class="team-tag blue" id="headerTeamA" onclick="editTeam('a')" title="點擊修改隊名">藍隊</span>
-    <button class="swap-btn" onclick="toggleSwapSides()" title="紅藍位置對調">⇄ 換邊</button>
-    <span class="vs-dot">vs</span>
-    <span class="team-tag red" id="headerTeamB" onclick="editTeam('b')" title="點擊修改隊名">紅隊</span>
+    <span class="team-tag blue" id="headerTeamA" style="display:none"></span>
+    <button class="swap-btn" onclick="toggleSwapSides()" title="紅藍位置對調（觀眾計分板也會跟著換）">⇄ 換邊</button>
+    <span class="team-tag red" id="headerTeamB" style="display:none"></span>
   </div>
   <div id="seriesBadge" class="series-badge" style="display:none;"></div>
   <div class="status-pill" title="左：計分器（USB 接收器）連線狀態　右：雲端同步狀態">
@@ -662,7 +661,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div class="team-panel blue-panel">
     <div class="team-main">
       <div class="score-center">
-        <div class="team-name" id="scoreTeamA">藍隊</div>
+        <div class="team-name" id="scoreTeamA" onclick="editTeam('a')" title="點擊修改隊名" style="cursor:pointer">藍隊</div>
       </div>
 
       <!-- 扣分計算帶：左邊大格是得分，右邊上下兩小格分別是進攻違規／防守違規，皆用LED點陣呈現 -->
@@ -689,7 +688,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div class="team-panel red-panel">
     <div class="team-main">
       <div class="score-center">
-        <div class="team-name" id="scoreTeamB">紅隊</div>
+        <div class="team-name" id="scoreTeamB" onclick="editTeam('b')" title="點擊修改隊名" style="cursor:pointer">紅隊</div>
       </div>
 
       <div class="calc-band">
