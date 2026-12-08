@@ -1669,21 +1669,17 @@ function hwFrame(f){
   /* 斷線雜訊：比賽中突然收到全部歸零的封包（同步器重開、訊號不穩），不當成分數減少，也不更新基準 */
   if((st===0x0c||st===0x0d) && _hwPrev && Object.values(cur).every(v=>v===0) && Object.values(_hwPrev).some(v=>v>0)) return;
   if(_hwPrev && (st===0x0c||st===0x0d)){
-    for(const k in cur){
+    /* 2026-12-08 依現場決定：遙控器只負責「得分」與計時。違規（進攻／防守）一律用鍵盤或畫面按鈕輸入，
+       遙控器的綠鍵、藍鍵不計入——藍鍵在計分器裡會把分數 −1，計入會造成分數不一致，所以分數下降也一律不理會。 */
+    for(const k of ['a1','b1']){
       let d=cur[k]-_hwPrev[k];
-      if(k[1]==='1') d=((d%256)+256+128)%256-128;   /* 分數是 0～255 循環：0 再按扣分變 255 當成 −1，255→0 當成 +1 */
-      if(k[1]==='2'){ if(d>0){ _hwVioAt[k[0]]=Date.now(); for(let i=0;i<d;i++) hwUnit(k); } continue; }  /* 綠鍵：進攻違規；累計下降（長按歸零）不處理 */
-      if(d>0){ for(let i=0;i<d;i++) hwUnit(k); continue; }                                              /* 紅鍵：得分 */
-      for(let i=0;i<-d;i++){                                                                              /* 藍鍵：分數下降 → 對方防守違規 */
-        if(Date.now()-_hwVioAt[k[0]]<1500){ _hwVioAt[k[0]]=0; continue; }   /* 違規滿 5 次的自動扣分，略過 */
-        scoreBy('計分器', HW_DEF_OF[k], 1);
-      }
+      d=((d%256)+256+128)%256-128;              /* 分數 0～255 循環 */
+      for(let i=0;i<d;i++) hwUnit(k);           /* 只有增加才算得分 */
     }
   }
   _hwPrev=cur;
   /* 遙控器分數 0 時按藍鍵，計分器不會送出任何訊號（硬體限制，韌體不能改）→ 這時把對應的畫面防守違規按鈕亮起來提醒裁判改按畫面
      主控（紅隊）分數 0 → 「藍防守違規」要按畫面；副控（藍隊）分數 0 → 「紅防守違規」要按畫面 */
-  { const g=(st===0x0c||st===0x0d); document.body.classList.toggle('hw0-b', g && cur.b1===0); document.body.classList.toggle('hw0-a', g && cur.a1===0); }
   try{ localStorage.setItem(_hwKey, JSON.stringify({p:cur, st, t:Date.now()})); }catch(e){}
 }
 /* 計分器最後一次的累計值存起來：USB／同步器斷線重連、甚至重新整理網頁後，用它當基準，
