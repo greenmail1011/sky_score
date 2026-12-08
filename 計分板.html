@@ -964,11 +964,11 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 
 <!-- ── 鍵盤違規鍵設定 ── -->
 <div class="modal-backdrop" id="kbModal" onclick="closeKbModal(event)">
-  <div class="modal-box gamepad-box">
+  <div class="modal-box gamepad-box" style="max-width:720px;width:94vw;margin:0 auto">
     <div class="modal-title">鍵盤違規鍵設定</div>
-    <div class="gp-hint">點一個功能，再按下鍵盤上要用的那顆鍵就完成綁定（記在這台電腦的瀏覽器）。「左邊／右邊」指畫面上的位置，換邊後會自動對到另一隊。<br>
-      不能用：空白鍵、Esc、F、W、I、R（已被其他功能使用），也不能兩個功能共用同一顆鍵。</div>
-    <div id="kbRows" style="display:flex;flex-direction:column;gap:8px;margin:12px 0"></div>
+    <div class="gp-hint">下面的排列和畫面下方的四顆違規按鈕一樣（左邊兩顆、右邊兩顆）。<b>點一張卡片，再按鍵盤上要用的那顆鍵</b>就綁定完成，設定只記在這台電腦的瀏覽器。換邊後鍵位會自動對到另一隊。</div>
+    <div id="kbRows" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0"></div>
+    <div class="gp-hint" style="opacity:.7;font-size:.85em">不能用的鍵：空白鍵、Esc、F、W、I、R（已被其他功能使用），也不能兩個功能共用同一顆鍵。</div>
     <div id="kbMsg" class="gp-hint" style="min-height:1.4em;color:#fbbf24"></div>
     <div class="modal-actions">
       <button class="modal-close" onclick="kbReset()">恢復預設（A／D／J／L）</button>
@@ -1518,7 +1518,16 @@ function kbLabel(c){ return /^Key[A-Z]$/.test(c)?c.slice(3):/^Digit\d$/.test(c)?
 function kbSave(){ try{ localStorage.setItem('ds_kb_keys',JSON.stringify(KB)); }catch(e){} syncDefKeyLabels(); kbRender(); }
 function kbRender(){
   const w=document.getElementById('kbRows'); if(!w) return;
-  w.innerHTML=Object.keys(KB_DEF).map(k=>'<button class="modal-close" style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 16px;'+(_kbBind===k?'outline:2px solid #fbbf24;':'')+'" onclick="kbStartBind(\''+k+'\')"><span>'+KB_NAMES[k]+'</span><b style="font-size:1.3em;min-width:3em;text-align:center">'+(_kbBind===k?'請按鍵…':kbLabel(KB[k]))+'</b></button>').join('');
+  const card=k=>{
+    const def=k==='ldef'||k==='rdef', on=(_kbBind===k);
+    const col=def?'#f59e0b':'#60a5fa';
+    return '<button type="button" onclick="kbStartBind(\''+k+'\')" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px;border-radius:14px;cursor:pointer;color:#e5e7eb;background:rgba(255,255,255,.05);border:2px solid '+(on?'#fbbf24':col+'55')+';'+(on?'box-shadow:0 0 0 3px rgba(251,191,36,.35);':'')+'">'+
+      '<span style="font-size:1.15rem;font-weight:900;color:'+col+'">'+(def?'防守違規':'進攻違規')+'</span>'+
+      '<span style="min-width:3.4em;padding:10px 14px;font-size:'+(on?'1.1':'2.1')+'rem;font-weight:900;color:#111827;background:#f3f4f6;border-radius:10px;border-bottom:5px solid #9ca3af;line-height:1.1">'+(on?'請按鍵…':kbLabel(KB[k]))+'</span>'+
+      '<span style="font-size:.8rem;opacity:.65">'+(on?'按 Esc 取消':'點一下，再按新的鍵')+'</span></button>';
+  };
+  const grp=(t,a,b)=>'<div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1)"><div style="text-align:center;font-weight:900;letter-spacing:.2em;opacity:.85">'+t+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+card(a)+card(b)+'</div></div>';
+  w.innerHTML=grp('畫面左邊','ldef','latt')+grp('畫面右邊','ratt','rdef');
 }
 function kbMsg(t){ const m=document.getElementById('kbMsg'); if(m) m.textContent=t||''; }
 function kbStartBind(k){ _kbBind=k; kbMsg('按下要綁定的鍵（Esc 取消）'); kbRender(); }
