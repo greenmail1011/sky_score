@@ -468,6 +468,21 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     #historyModal .log-table td.ev-blue, #historyModal .log-table td.ev-red { white-space:normal; min-width:70px; max-width:150px; } .log-table .hs-tot { text-align:center; font-size:1rem; font-weight:900; }
     .hist-export-btn { font-size:.75rem; font-weight:800; padding:4px 12px; border-radius:8px; border:1px solid #166534; background:#052e16; color:#4ade80; cursor:pointer; }
     .hist-export-btn:hover { background:#14532d; color:#fff; }
+    .log-table td.mon-ch { background:rgba(251,191,36,.18); color:#fbbf24; font-weight:900; }
+    /* 遙控器分數 0：對應的防守違規要按畫面，按鈕閃黃框＋提示字 */
+    @keyframes hw0pulse { 0%,100%{ box-shadow:0 0 0 3px rgba(251,191,36,.95), 0 0 18px rgba(251,191,36,.6); } 50%{ box-shadow:0 0 0 3px rgba(251,191,36,.35), 0 0 4px rgba(251,191,36,.2); } }
+    body.hw-on.hw0-b .fw-a3 .ev-btn, body.hw-on.hw0-a .fw-b3 .ev-btn { animation:hw0pulse 1.4s ease-in-out infinite; position:relative; }
+    body.hw-on.hw0-b .fw-a3 .ev-btn::after, body.hw-on.hw0-a .fw-b3 .ev-btn::after {
+      content:'遙控器 0 分，防守違規請按這裡'; position:absolute; left:50%; top:6px; transform:translateX(-50%); white-space:nowrap;
+      background:#fbbf24; color:#1a1200; font-size:clamp(.7rem,1.1vw,.95rem); font-weight:900; padding:2px 10px; border-radius:999px; }
+    .th-list { display:flex; flex-direction:column; max-height:40vh; overflow-y:auto; border:1px solid var(--bdr); border-radius:10px; margin-top:8px; }
+    .th-row { display:flex; align-items:center; border-bottom:1px solid var(--bdr); }
+    .th-row:last-child { border-bottom:none; }
+    .th-name { flex:1; padding:9px 12px; cursor:pointer; font-size:.95rem; color:var(--text); }
+    .th-name:hover { background:var(--sf2); }
+    .th-del { flex:none; width:38px; align-self:stretch; border:0; border-left:1px solid var(--bdr); background:transparent; color:#f87171; font-size:1rem; font-weight:900; cursor:pointer; }
+    .th-del:hover { background:rgba(248,113,113,.15); }
+    .th-empty { padding:10px 12px; color:var(--muted); font-size:.85rem; }
     .hist-log-btn { margin-left:6px; font-size:.65rem; padding:2px 8px; border-radius:6px; border:1px solid var(--bdr); background:var(--sf2); color:var(--text); cursor:pointer; }
     .modal-close.primary { background:rgba(251,191,36,.16); border-color:rgba(251,191,36,.75); color:var(--gold); }
     .modal-close.primary:hover { background:rgba(251,191,36,.3); }
@@ -910,11 +925,11 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     <div class="modal-section">
       <div class="modal-label"><span id="teamModalPrefix">藍隊</span>｜＿＿＿（可留空）</div>
       <div class="team-input-row">
-        <input id="teamNameInput" list="teamNameHistory" maxlength="20" placeholder="輸入隊名，或從下拉選單選擇"
+        <input id="teamNameInput" maxlength="20" autocomplete="off" placeholder="輸入隊名，或從下方清單選擇" oninput="renderTeamHist()"
           onkeydown="if(event.key==='Enter') saveTeamName()">
         <button onclick="saveTeamName()">儲存</button>
       </div>
-      <datalist id="teamNameHistory"></datalist>
+      <div class="th-list" id="teamHistList"></div>
     </div>
     <button class="modal-close" onclick="closeTeamModal()">取消</button>
   </div>
@@ -1016,6 +1031,20 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   </div>
 </div>
 
+<!-- ── 計分器訊號監看（診斷） ── -->
+<div class="modal-backdrop" id="hwMonModal" onclick="closeHwMon(event)">
+  <div class="modal-box log-box">
+    <div class="modal-title">🔧 計分器訊號監看</div>
+    <div class="log-sum">每按一次遙控器按鍵，最上面會多一列；<b style="color:#fbbf24">黃色</b>是這次改變的欄位（括號內是增減）。測完按「複製」貼給 Claude。</div>
+    <div class="log-wrap"><table class="log-table"><thead id="hwMonHead"></thead><tbody id="hwMonBody"></tbody></table></div>
+    <div class="modal-actions">
+      <button class="modal-close" onclick="clearHwMon()">清空</button>
+      <button class="modal-close" style="background:#fbbf24;color:#1a1200;font-weight:900" onclick="copyHwMon()">📋 複製</button>
+      <button class="modal-close" onclick="closeHwMon()">關閉</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── 計分紀錄視窗 ── -->
 <div class="modal-backdrop" id="logModal" onclick="closeLogModal(event)">
   <div class="modal-box log-box">
@@ -1025,6 +1054,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       <thead><tr><th>時間</th><th>比賽剩餘</th><th>事件</th><th>輸入方式</th><th>當下得分（藍：紅）</th><th>備註</th></tr></thead>
       <tbody id="logBody"></tbody></table></div>
     <div class="modal-actions">
+      <button class="modal-close" onclick="closeLogModal();openHwMon()">🔧 訊號監看</button>
       <button class="modal-close" onclick="closeLogModal()">關閉</button>
     </div>
   </div>
@@ -1651,6 +1681,9 @@ function hwFrame(f){
     }
   }
   _hwPrev=cur;
+  /* 遙控器分數 0 時按藍鍵，計分器不會送出任何訊號（硬體限制，韌體不能改）→ 這時把對應的畫面防守違規按鈕亮起來提醒裁判改按畫面
+     主控（紅隊）分數 0 → 「藍防守違規」要按畫面；副控（藍隊）分數 0 → 「紅防守違規」要按畫面 */
+  { const g=(st===0x0c||st===0x0d); document.body.classList.toggle('hw0-b', g && cur.b1===0); document.body.classList.toggle('hw0-a', g && cur.a1===0); }
   try{ localStorage.setItem(_hwKey, JSON.stringify({p:cur, st, t:Date.now()})); }catch(e){}
 }
 /* 計分器最後一次的累計值存起來：USB／同步器斷線重連、甚至重新整理網頁後，用它當基準，
@@ -1660,6 +1693,40 @@ function hwRestorePrev(){
   if(_hwPrev) return;
   try{ const o=JSON.parse(localStorage.getItem(_hwKey)||'null'); if(o && o.p && (o.st===0x0c||o.st===0x0d) && Date.now()-o.t<5*60*1000 && ('a2' in o.p) && !('a3' in o.p)){ _hwPrev=o.p; _hwSt=o.st; }  /* 只接回 5 分鐘內、比賽進行中的基準（舊格式不用） */ }catch(e){}
 }
+/* ── 計分器訊號監看（診斷用）：記下最近 300 個封包，只列出「有變化」的那幾筆，方便對照每個按鍵送出什麼 ──
+   開啟：計分紀錄視窗下方「🔧 訊號監看」或鍵盤 Ctrl+Shift+D。 */
+const _hwMon=[]; let _hwMonLast=null;
+const HW_ST={10:'待機',11:'開賽前',12:'進行中',13:'暫停'};
+function hwMonPush(f){
+  const v=[f[3],f[5],f[6],f[7],f[8],f[9],f[10],f[11]].join(',');
+  if(v===_hwMonLast) return;            /* 內容沒變的重複封包不記 */
+  _hwMonLast=v; _hwMon.push({t:Date.now(), f:f.slice(0,16)}); if(_hwMon.length>300) _hwMon.shift();
+  if(document.getElementById('hwMonModal')?.classList.contains('open')) hwMonRender();
+}
+function hwMonRows(){
+  const cols=[[3,'狀態'],[5,'剩餘秒'],[6,'紅分 b6'],[7,'b7'],[8,'b8'],[9,'藍分 b9'],[10,'b10'],[11,'b11']];
+  let prev=null;
+  return _hwMon.map(x=>{ const f=x.f;
+    const cells=cols.map(([i,n])=>{ const ch=prev&&prev[i]!==f[i]&&i!==5; const val=i===3?(HW_ST[f[i]]||f[i]):f[i];
+      return {n, val, ch, d: ch ? f[i]-prev[i] : 0}; });
+    prev=f; return {t:x.t, cells}; });
+}
+function hwMonRender(){
+  const rows=hwMonRows();
+  document.getElementById('hwMonHead').innerHTML='<tr><th>時間</th>'+(rows[0]?rows[0].cells.map(c=>'<th>'+c.n+'</th>').join(''):'')+'</tr>';
+  document.getElementById('hwMonBody').innerHTML = rows.slice().reverse().map(r=>'<tr><td>'+_hms(r.t)+'</td>'+
+    r.cells.map(c=>'<td'+(c.ch?' class="mon-ch"':'')+'>'+c.val+(c.ch?' <small>('+(c.d>0?'+':'')+c.d+')</small>':'')+'</td>').join('')+'</tr>').join('')
+    || '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">還沒收到計分器訊號（請先連線計分器）</td></tr>';
+}
+function openHwMon(){ hwMonRender(); document.getElementById('hwMonModal').classList.add('open'); }
+function closeHwMon(e){ if(!e || e.target.id==='hwMonModal') document.getElementById('hwMonModal').classList.remove('open'); }
+function copyHwMon(){
+  const txt=hwMonRows().map(r=>_hms(r.t)+'  '+r.cells.map(c=>c.n+'='+c.val+(c.ch?'('+(c.d>0?'+':'')+c.d+')':'')).join('  ')).join('\n');
+  const done=()=>toast('已複製，貼到對話給 Claude');
+  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(done).catch(()=>prompt('請手動複製',txt)); else prompt('請手動複製',txt);
+}
+function clearHwMon(){ _hwMon.length=0; _hwMonLast=null; hwMonRender(); }
+document.addEventListener('keydown',ev=>{ if(ev.ctrlKey&&ev.shiftKey&&(ev.key==='D'||ev.key==='d')){ ev.preventDefault(); openHwMon(); } });
 function hwFeed(v){
   _hwBuf.push(...v);
   for(;;){
@@ -1668,7 +1735,7 @@ function hwFeed(v){
     if(i>0)_hwBuf.splice(0,i);
     if(_hwBuf.length<16)return;
     const f=_hwBuf.slice(0,16);
-    if(f[2]===0x0b&&f[14]===0xef&&f[15]===0xfe&&hwCrc(f.slice(3,12))===((f[12]<<8)|f[13])){_hwBuf.splice(0,16);hwFrame(f)}
+    if(f[2]===0x0b&&f[14]===0xef&&f[15]===0xfe&&hwCrc(f.slice(3,12))===((f[12]<<8)|f[13])){_hwBuf.splice(0,16);hwMonPush(f);hwFrame(f)}
     else _hwBuf.shift();
   }
 }
@@ -2581,6 +2648,22 @@ function saveTeamHistory(name){
   hist.unshift(name);
   try{ localStorage.setItem(TEAM_HIST_KEY, JSON.stringify(hist.slice(0,20))); }catch(e){}
 }
+/* 隊名歷史：自訂清單（取代瀏覽器原生下拉），點名字帶入、點 ✕ 單筆刪除；輸入文字時即時篩選 */
+const _esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderTeamHist(){
+  const box=document.getElementById('teamHistList'); if(!box) return;
+  const q=(document.getElementById('teamNameInput').value||'').trim();
+  const all=getTeamHistory(), list=q ? all.filter(n=>n.includes(q)) : all;
+  box.innerHTML = list.length
+    ? list.map(n=>`<div class="th-row"><span class="th-name" data-n="${_esc(n)}">${_esc(n)}</span><button class="th-del" title="刪除這筆" data-n="${_esc(n)}">✕</button></div>`).join('')
+    : `<div class="th-empty">${all.length?'沒有符合的隊名':'還沒有隊名紀錄'}</div>`;
+  box.querySelectorAll('.th-name').forEach(el=>el.onclick=()=>{ document.getElementById('teamNameInput').value=el.dataset.n; saveTeamName(); });
+  box.querySelectorAll('.th-del').forEach(el=>el.onclick=(ev)=>{ ev.stopPropagation(); deleteTeamHistory(el.dataset.n); });
+}
+function deleteTeamHistory(name){
+  try{ localStorage.setItem(TEAM_HIST_KEY, JSON.stringify(getTeamHistory().filter(n=>n!==name))); }catch(e){}
+  renderTeamHist(); toast('已刪除「'+name+'」');
+}
 /* ── 活動大標題（可新增／修改／刪除） ── */
 function editEventTitle(){
   const val = prompt('競賽標題（留空可刪除標題列）：', S.eventTitle || '');
@@ -2595,8 +2678,7 @@ function editTeam(side){
   _teamEditSide = side;
   document.getElementById('teamModalPrefix').textContent = side==='a' ? '藍隊' : '紅隊';
   document.getElementById('teamNameInput').value = side==='a' ? S.teamA : S.teamB;
-  document.getElementById('teamNameHistory').innerHTML =
-    getTeamHistory().map(n=>`<option value="${n}"></option>`).join('');
+  renderTeamHist();
   document.getElementById('teamModal').classList.add('open');
   setTimeout(()=>document.getElementById('teamNameInput').focus(),200);
 }
