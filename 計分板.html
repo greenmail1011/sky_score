@@ -1486,7 +1486,10 @@ function startTick(){
 function stopTick(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}}
 /* 最後 5 秒：每秒一聲短促響亮的「嗶」（5、4、3、2、1），0 秒吹哨 */
 let _cdBeep=0;
-function playCountBeep(n){ beep(n===1?1320:1000, .18, 'square', .75); }
+/* 最後 5 秒：念「五、四、三、二、一」（sounds/c5～c1.mp3）；檔案缺或播放失敗才退回嗶聲 */
+function playCountBeep(n){ playCue('c'+n,()=>beep(n===1?1320:1000, .18, 'square', .75)); }
+/* 預先載入語音，避免第一次播放有延遲 */
+setTimeout(()=>{ ['c5','c4','c3','c2','c1','t30','t10','end','whistle'].forEach(n=>{ try{ if(!_cue[n]){ const x=new Audio('sounds/'+n+'.mp3'); x.preload='auto'; _cue[n]=x; } }catch(e){} }); },1500);
 function renderTimer(){
   const rem=calcRem();
   const el=document.getElementById('timerDisplay');
@@ -1759,7 +1762,7 @@ const SND_TESTS=[
   {k:'start', t:'開賽倒數（three two one＋哨音）', f:()=>playCue('start'), d:4300},
   {k:'t30',   t:'剩下三十秒', f:()=>playCue('t30',playWarn), d:2600},
   {k:'t10',   t:'最後十秒', f:()=>playCue('t10'), d:2000},
-  {k:'cd5',   t:'最後 5 秒嗶聲（5、4、3、2、1）', f:()=>{ [5,4,3,2,1].forEach((n,i)=>_sndT.push(setTimeout(()=>{ playCountBeep(n); sndTestShow('最後 5 秒嗶聲：'+n); },i*1000))); }, d:5000},
+  {k:'cd5',   t:'最後 5 秒倒數（念五、四、三、二、一）', f:()=>{ [5,4,3,2,1].forEach((n,i)=>_sndT.push(setTimeout(()=>{ playCountBeep(n); sndTestShow('最後 5 秒倒數：'+n); },i*1000))); }, d:5000},
   {k:'end',   t:'時間到（長哨＋時間到，比賽結束）', f:()=>playBuzzer(), d:4500}
 ];
 let _sndT=[];
