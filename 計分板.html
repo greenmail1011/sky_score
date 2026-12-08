@@ -855,6 +855,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <button class="sm-btn" onclick="openLogModal()">📋 計分紀錄</button>
   <button class="sm-btn" onclick="openGamepadModal()" style="display:none">手把設定</button>
   <button class="sm-btn" onclick="openKbModal()">鍵盤設定</button>
+  <button class="sm-btn" onclick="openSndTest()" title="逐一試聽比賽中的語音與提示音，不影響比分與計時">🔊 語音測試</button>
   <button class="sm-btn" id="serialBtn" onclick="toggleSerial()">連線計分器</button>
   <button class="sm-btn" id="simBtn" style="display:none" onclick="simHw()" title="沒有計分器時，用假封包模擬：開賽前3秒 → 倒數（約30秒），測試開賽、剩30秒、剩10秒、時間到語音">模擬計分器</button>
   <button class="sm-btn" onclick="openOfflineModal()">斷網說明</button>
@@ -1028,6 +1029,21 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
         <th>明細</th></tr></thead>
       <tbody id="histBody"></tbody></table></div>
     <div class="modal-actions"><button class="modal-close" onclick="closeHistoryModal()">關閉</button></div>
+  </div>
+</div>
+
+<!-- ── 語音測試（只播聲音，不動比分、計時、紀錄） ── -->
+<div class="modal-backdrop" id="sndTestModal" onclick="closeSndTest(event)">
+  <div class="modal-box" style="max-width:520px">
+    <div class="modal-title">🔊 語音測試</div>
+    <div class="log-sum">逐一試聽比賽中會出現的聲音；只播聲音，不會改到比分、計時或紀錄。</div>
+    <div id="sndTestList" style="display:grid;gap:8px;margin:12px 0"></div>
+    <div id="sndTestNow" style="min-height:1.6em;text-align:center;color:#fbbf24;font-weight:900"></div>
+    <div class="modal-actions">
+      <button class="modal-close" style="background:#fbbf24;color:#1a1200;font-weight:900" onclick="sndTestAll()">▶ 依比賽順序全部播一次</button>
+      <button class="modal-close" onclick="sndTestStop()">停止</button>
+      <button class="modal-close" onclick="closeSndTest()">關閉</button>
+    </div>
   </div>
 </div>
 
@@ -1738,6 +1754,28 @@ function hwFeed(v){
 /* 沒有計分器時的測試：送假封包給 hwFrame（開賽前3秒→進行中 35 秒倒數→剩 8 秒收尾），聽 start／t30／t10，最後預聽 end。
    不會動分數、不存記錄；跑完計時器重置。 */
 let _sim=null;
+/* ── 語音測試：只播聲音，不呼叫計時、比分或紀錄相關函式 ── */
+const SND_TESTS=[
+  {k:'start', t:'開賽倒數（three two one＋哨音）', f:()=>playCue('start'), d:4300},
+  {k:'t30',   t:'剩下三十秒', f:()=>playCue('t30',playWarn), d:2600},
+  {k:'t10',   t:'最後十秒', f:()=>playCue('t10'), d:2000},
+  {k:'cd5',   t:'最後 5 秒嗶聲（5、4、3、2、1）', f:()=>{ [5,4,3,2,1].forEach((n,i)=>_sndT.push(setTimeout(()=>{ playCountBeep(n); sndTestShow('最後 5 秒嗶聲：'+n); },i*1000))); }, d:5000},
+  {k:'end',   t:'時間到（長哨＋時間到，比賽結束）', f:()=>playBuzzer(), d:4500}
+];
+let _sndT=[];
+function sndTestShow(t){ const e=document.getElementById('sndTestNow'); if(e) e.textContent=t; }
+function sndTestStop(){ _sndT.forEach(clearTimeout); _sndT=[]; Object.values(_cue).forEach(a=>{ try{ a.pause(); a.currentTime=0; }catch(e){} }); sndTestShow(''); }
+function sndTestPlay(i){ sndTestStop(); const x=SND_TESTS[i]; sndTestShow('播放中：'+x.t); x.f(); _sndT.push(setTimeout(()=>sndTestShow(''),x.d)); }
+function sndTestAll(){
+  sndTestStop(); let at=0;
+  SND_TESTS.forEach(x=>{ _sndT.push(setTimeout(()=>{ sndTestShow('播放中：'+x.t); x.f(); },at)); at+=x.d+800; });
+  _sndT.push(setTimeout(()=>sndTestShow('全部播放完畢'),at));
+}
+function openSndTest(){
+  document.getElementById('sndTestList').innerHTML=SND_TESTS.map((x,i)=>'<button class="modal-close" style="width:100%;text-align:left;font-size:1.05rem;padding:12px 16px" onclick="sndTestPlay('+i+')">▶ '+x.t+'</button>').join('');
+  document.getElementById('sndTestModal').classList.add('open');
+}
+function closeSndTest(e){ if(!e || e.target.id==='sndTestModal'){ sndTestStop(); document.getElementById('sndTestModal').classList.remove('open'); } }
 function simHw(){
   if(_hwPort){ toast('已連線真實計分器，無法模擬'); return; }
   if(_sim){ clearInterval(_sim); _sim=null; stopTick(); resetTimer(true); setHwOn(false); toast('模擬已停止'); return; }
