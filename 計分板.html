@@ -1521,11 +1521,14 @@ let _hwPort=null,_hwReader=null,_hwBuf=[],_hwPrev=null;
 function hwCrc(d){let c=0xffff;for(const b of d){c^=b;for(let i=0;i<8;i++)c=(c&1)?(c>>1)^0xa001:c>>1}return c}
 const HW_WIN=300, _hwPend={a1:[],a2:[],b1:[],b2:[]};
 const HW_COMBO=false; // 組合鍵備援已停用（防守違規一律用畫面按鈕）
-/* 2026-12-08 依天穹回饋：遙控器上的「扣分」鍵一律記為「防守違規」，不再記進攻違規。
-   主控（紅隊遙控器，封包 b11）→ 藍隊防守違規 a3；副控（藍隊遙控器，封包 b8）→ 紅隊防守違規 b3。
-   ※ 若現場按「主控」的扣分鍵，畫面卻加在「紅隊防守違規」，把下面改成 true 即可對調。 */
-const HW_FOUL_SWAP=false;
-function hwCur(f){ return HW_FOUL_SWAP ? {a1:f[9],b1:f[6],a3:f[8],b3:f[11]} : {a1:f[9],b1:f[6],a3:f[11],b3:f[8]}; }
+/* 2026-12-08 依天穹回饋（照片確認）：每台遙控器 綠鍵＝攻擊違規、藍鍵（原本的「扣分」）＝防守違規、紅色大鍵＝得分。
+   綠鍵：封包的違規累計增加 → 該隊進攻違規（主控＝紅隊 b11→b2、副控＝藍隊 b8→a2），跟以前一樣。
+   藍鍵：硬體本身是「該隊分數 −1」，網頁改記成「對方防守違規」，不扣分：
+     主控（紅隊分 b6）下降 → 藍隊防守違規 a3；副控（藍隊分 b9）下降 → 紅隊防守違規 b3。
+   ※ 硬體若有「違規滿 5 次自動扣 1 分」，那一下分數下降緊接在綠鍵之後（1.5 秒內），不算防守違規。 */
+function hwCur(f){ return {a1:f[9],b1:f[6],a2:f[8],b2:f[11]}; }
+const HW_DEF_OF={a1:'b3', b1:'a3'};      /* 哪一隊的分數下降 → 記成哪個防守違規 */
+const _hwVioAt={a:0,b:0};                 /* 該隊最近一次綠鍵（進攻違規）的時間，用來排除自動扣分 */
 /* 連線計分器（或模擬）時，得分列自動收折、滑鼠移上去才展開；得分只由遙控端輸入：鍵盤 W／I 與手把得分鍵一律不加分 */
 function hwScoreLocked(){ if(!document.body.classList.contains('hw-on')) return false; toast('得分請在遙控器上按（畫面已收折得分）'); return true; }
 function setHwOn(on){ document.body.classList.toggle('hw-on',on); }
@@ -1636,7 +1639,16 @@ function hwFrame(f){
   /* 斷線雜訊：比賽中突然收到全部歸零的封包（同步器重開、訊號不穩），不當成分數減少，也不更新基準 */
   if((st===0x0c||st===0x0d) && _hwPrev && Object.values(cur).every(v=>v===0) && Object.values(_hwPrev).some(v=>v>0)) return;
   if(_hwPrev && (st===0x0c||st===0x0d)){
-    for(const k in cur){ const d=cur[k]-_hwPrev[k]; if(d<0){ if(k[1]==='1') scoreBy('計分器',k,d); } else for(let i=0;i<d;i++) hwUnit(k); }
+    for(const k in cur){
+      let d=cur[k]-_hwPrev[k];
+      if(k[1]==='1') d=((d%256)+256+128)%256-128;   /* 分數是 0～255 循環：0 再按扣分變 255 當成 −1，255→0 當成 +1 */
+      if(k[1]==='2'){ if(d>0){ _hwVioAt[k[0]]=Date.now(); for(let i=0;i<d;i++) hwUnit(k); } continue; }  /* 綠鍵：進攻違規；累計下降（長按歸零）不處理 */
+      if(d>0){ for(let i=0;i<d;i++) hwUnit(k); continue; }                                              /* 紅鍵：得分 */
+      for(let i=0;i<-d;i++){                                                                              /* 藍鍵：分數下降 → 對方防守違規 */
+        if(Date.now()-_hwVioAt[k[0]]<1500){ _hwVioAt[k[0]]=0; continue; }   /* 違規滿 5 次的自動扣分，略過 */
+        scoreBy('計分器', HW_DEF_OF[k], 1);
+      }
+    }
   }
   _hwPrev=cur;
   try{ localStorage.setItem(_hwKey, JSON.stringify({p:cur, st, t:Date.now()})); }catch(e){}
@@ -1646,7 +1658,7 @@ function hwFrame(f){
 const _hwKey='ds_hwprev_'+(gameId||'local');
 function hwRestorePrev(){
   if(_hwPrev) return;
-  try{ const o=JSON.parse(localStorage.getItem(_hwKey)||'null'); if(o && o.p && (o.st===0x0c||o.st===0x0d) && Date.now()-o.t<5*60*1000 && !('a2' in o.p)){ _hwPrev=o.p; _hwSt=o.st; }  /* 只接回 5 分鐘內、比賽進行中的基準（舊格式不用） */ }catch(e){}
+  try{ const o=JSON.parse(localStorage.getItem(_hwKey)||'null'); if(o && o.p && (o.st===0x0c||o.st===0x0d) && Date.now()-o.t<5*60*1000 && ('a2' in o.p) && !('a3' in o.p)){ _hwPrev=o.p; _hwSt=o.st; }  /* 只接回 5 分鐘內、比賽進行中的基準（舊格式不用） */ }catch(e){}
 }
 function hwFeed(v){
   _hwBuf.push(...v);
