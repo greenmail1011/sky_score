@@ -444,6 +444,14 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     /* 計時改由計分器硬體控制：時長、開始／暫停、10秒倒數開賽 不顯示（元素保留，程式仍可更新它們） */
     .timer-bar .dur-ctrl, #timerStartBtn, .timer-bar .arm10-btn { display:none !important; }
     .modal-actions { display:flex; gap:10px; justify-content:flex-end; }
+    .fe-hint { font-size:.8rem; color:var(--muted); text-align:center; }
+    .fe-box { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+    .fe-row { display:flex; align-items:center; justify-content:center; gap:10px; }
+    .fe-l { min-width:5.5em; text-align:right; font-size:clamp(.9rem,1.6vw,1.2rem); font-weight:800; color:var(--muted); }
+    .fe-b { width:2.4em; height:2.4em; border-radius:10px; border:1px solid var(--bdr); background:var(--sf2); color:var(--text); font-size:1.2rem; font-weight:900; cursor:pointer; }
+    .fe-b:hover { background:var(--bdr); }
+    .fe-v { min-width:2.2em; text-align:center; font-size:clamp(1.2rem,2.2vw,1.7rem); font-weight:900; font-variant-numeric:tabular-nums; }
+    body.hw-on #timerResetBtn { display:none; } /* 計時由計分器控制時，網頁的計時重置沒有意義，隱藏避免誤會 */
     .modal-box.log-box { max-width:1000px; width:94%; max-height:90vh; }
     .log-sum { font-size:.85rem; color:var(--muted); } .log-sum b { color:var(--text); }
     .log-wrap { overflow:auto; max-height:62vh; border:1px solid var(--bdr); border-radius:10px; }
@@ -666,6 +674,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <div id="timerDisplay">03:00</div>
   <div class="timer-side timer-right">
     <button id="timerResetBtn" class="timer-btn" onclick="resetTimer(false)">↺ 重置</button>
+    <button id="adjFinalBtn" class="timer-btn" style="display:none;background:#1d4ed8;color:#fff" onclick="showFinalScoreModal()">✎ 調整得分／違規</button>
   </div>
 </div>
 
@@ -914,13 +923,15 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <!-- ── 時間到！大字結算分數確認 ── -->
 <div class="modal-backdrop" id="finalScoreModal" onclick="closeFinalScoreModal(event)">
   <div class="modal-box final-score-box">
-    <div class="modal-title">⏱ 時間到！本局結算</div>
+    <div class="modal-title">⏱ 時間到！本局得分與違規</div>
+    <div class="fe-hint">大數字是得分；需要更正時，用下方的 −／＋ 調整得分與違規次數，會自動更新紀錄與觀眾畫面</div>
     <div class="final-score-row">
       <div class="final-score-team" id="fsTeamA">
         <div class="final-score-name" id="fsNameA">藍隊</div>
         <div class="final-score-formula" id="fsFormulaA">0 − 0 − 0</div>
         <div class="final-score-num" id="fsScoreA">0</div>
         <div class="final-score-result" id="fsResultA"></div>
+        <div class="fe-box" id="fsEditA"></div>
       </div>
       <div class="final-score-sep">：</div>
       <div class="final-score-team" id="fsTeamB">
@@ -928,6 +939,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
         <div class="final-score-formula" id="fsFormulaB">0 − 0 − 0</div>
         <div class="final-score-num" id="fsScoreB">0</div>
         <div class="final-score-result" id="fsResultB"></div>
+        <div class="fe-box" id="fsEditB"></div>
       </div>
     </div>
     <button class="modal-close" onclick="closeFinalScoreModal()">確認</button>
@@ -996,9 +1008,9 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     <div class="hist-tools"><span class="log-sum" id="histSum"></span><button class="hist-export-btn" onclick="exportExcel('all')">⬇ 匯出 Excel</button></div>
     <div class="log-wrap"><table class="log-table">
       <thead><tr><th>結束時間</th><th>賽場</th>
-        <th>藍隊</th><th>得分</th><th>進攻違規</th><th>防守違規</th><th>總分</th>
-        <th>紅隊</th><th>得分</th><th>進攻違規</th><th>防守違規</th><th>總分</th>
-        <th>勝方</th><th>明細</th></tr></thead>
+        <th>藍隊</th><th>得分</th><th>進攻違規</th><th>防守違規</th>
+        <th>紅隊</th><th>得分</th><th>進攻違規</th><th>防守違規</th>
+        <th>明細</th></tr></thead>
       <tbody id="histBody"></tbody></table></div>
     <div class="modal-actions"><button class="modal-close" onclick="closeHistoryModal()">關閉</button></div>
   </div>
@@ -1010,7 +1022,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     <div class="modal-title" id="logTitle">📋 本場計分紀錄</div>
     <div class="log-sum" id="logSum"></div>
     <div class="log-wrap"><table class="log-table">
-      <thead><tr><th>時間</th><th>比賽剩餘</th><th>事件</th><th>輸入方式</th><th>當下比分（藍：紅）</th><th>備註</th></tr></thead>
+      <thead><tr><th>時間</th><th>比賽剩餘</th><th>事件</th><th>輸入方式</th><th>當下得分（藍：紅）</th><th>備註</th></tr></thead>
       <tbody id="logBody"></tbody></table></div>
     <div class="modal-actions">
       <button class="modal-close" onclick="closeLogModal()">關閉</button>
@@ -1315,6 +1327,7 @@ function score(key,d){
   const prev=S[key]; S[key]=Math.max(0,prev+d);
   if(S[key]===prev) return;
   evLog(key, S[key]-prev);
+  if(!S.timerRunning && calcRem()<=0) updateLastRecord();
   if(d>0){
     if(key==='a1'||key==='b1') playGoal();
     else playFoul();
@@ -1335,12 +1348,12 @@ function _evRem(){ try{ return calcRem(); }catch(e){ return null; } }
 function _evAfter(){ if(_logView===null && document.getElementById('logModal').classList.contains('open')) renderLog(); }
 const EV_UNDO_WIN=15000; /* 加分後 15 秒內被撤銷 → 標示疑似誤按 */
 function evLog(k,d){
-  const e={t:Date.now(), rem:_evRem(), k, d, src:_scoreSrc||'畫面按鈕', a:S.a1-S.a2-S.a3, b:S.b1-S.b2-S.b3};
+  const e={t:Date.now(), rem:_evRem(), k, d, src:_scoreSrc||'畫面按鈕', a:S.a1, b:S.b1};
   if(d<0){ for(let i=_evLog.length-1;i>=0;i--){ const p=_evLog[i]; if(p.mark) break;
     if(p.k===k && p.d>0 && !p.undone){ if(e.t-p.t<=EV_UNDO_WIN){ p.undone=1; e.undo=1; } break; } } }
   _evLog.push(e); _evSave(); _evAfter();
 }
-function evMark(text){ _evLog.push({t:Date.now(), rem:_evRem(), mark:text, a:S.a1-S.a2-S.a3, b:S.b1-S.b2-S.b3}); _evSave(); _evAfter(); }
+function evMark(text){ _evLog.push({t:Date.now(), rem:_evRem(), mark:text, a:S.a1, b:S.b1}); _evSave(); _evAfter(); }
 function evCurrent(){ let i=_evLog.length-1; for(;i>=0;i--) if(_evLog[i].mark==='開賽') break; return _evLog.slice(Math.max(0,i)); }
 
 function changePeriod(d){ if(courtKey) return; S.period=Math.max(1,S.period+d); render();publish(); }
@@ -1368,7 +1381,7 @@ function resetAll(){
     ? '時間已經到了，這場應該已經打完並送出結果。\n\n重置比分會清掉這場的最終結果，確定要重置嗎？'
     : '確定重置所有比分嗎？';
   if(!confirm(msg)) return;
-  S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.period=courtIdx; evMark('重置比分');
+  S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; S.period=courtIdx; _lastRec=null; evMark('重置比分');
   resetTimer(true); render();publish(); toast('比分已重置');
 }
 
@@ -1420,15 +1433,20 @@ function startTick(){
     if(rem<=0){stopTick();S.timerRunning=false;S.timerSec=0;playBuzzer();publish();recordGame();showFinalScoreModal();}
     if(rem===30&&!warned30){warned30=true;playCue('t30',playWarn);}
     if(rem>10) warned10=false; else if(rem===10&&!warned10){warned10=true;playCue('t10');}
+    if(rem>5) _cdBeep=0; else if(rem>=1 && rem!==_cdBeep){ _cdBeep=rem; playCountBeep(rem); }
     renderTimer();
   },500);
 }
 function stopTick(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}}
+/* 最後 5 秒：每秒一聲短促響亮的「嗶」（5、4、3、2、1），0 秒吹哨 */
+let _cdBeep=0;
+function playCountBeep(n){ beep(n===1?1320:1000, .18, 'square', .75); }
 function renderTimer(){
   const rem=calcRem();
   const el=document.getElementById('timerDisplay');
   el.textContent=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0');
   el.className=rem<=10?'danger':rem<=30?'warn':'';
+  { const ab=document.getElementById('adjFinalBtn'); if(ab) ab.style.display=(!S.timerRunning&&rem<=0)?'':'none'; }
   const btn=document.getElementById('timerStartBtn');
   btn.innerHTML=(S.timerRunning?'⏸ 暫停':'▶ 開始')+' <span style="font-size:.58rem;opacity:.55;font-family:monospace;">Space</span>';
   btn.className='timer-btn '+(S.timerRunning?'pause':'go');
@@ -1503,6 +1521,11 @@ let _hwPort=null,_hwReader=null,_hwBuf=[],_hwPrev=null;
 function hwCrc(d){let c=0xffff;for(const b of d){c^=b;for(let i=0;i<8;i++)c=(c&1)?(c>>1)^0xa001:c>>1}return c}
 const HW_WIN=300, _hwPend={a1:[],a2:[],b1:[],b2:[]};
 const HW_COMBO=false; // 組合鍵備援已停用（防守違規一律用畫面按鈕）
+/* 2026-12-08 依天穹回饋：遙控器上的「扣分」鍵一律記為「防守違規」，不再記進攻違規。
+   主控（紅隊遙控器，封包 b11）→ 藍隊防守違規 a3；副控（藍隊遙控器，封包 b8）→ 紅隊防守違規 b3。
+   ※ 若現場按「主控」的扣分鍵，畫面卻加在「紅隊防守違規」，把下面改成 true 即可對調。 */
+const HW_FOUL_SWAP=false;
+function hwCur(f){ return HW_FOUL_SWAP ? {a1:f[9],b1:f[6],a3:f[8],b3:f[11]} : {a1:f[9],b1:f[6],a3:f[11],b3:f[8]}; }
 /* 連線計分器（或模擬）時，得分列自動收折、滑鼠移上去才展開；得分只由遙控端輸入：鍵盤 W／I 與手把得分鍵一律不加分 */
 function hwScoreLocked(){ if(!document.body.classList.contains('hw-on')) return false; toast('得分請在遙控器上按（畫面已收折得分）'); return true; }
 function setHwOn(on){ document.body.classList.toggle('hw-on',on); }
@@ -1602,16 +1625,28 @@ function qrTopInit(url){
 }
 /* 裁判頁不放頂端 QR（觀眾頁保留）；qrTopInit 函式留著備用 */
 function hwFrame(f){
-  const st=f[3], cur={a1:f[9],b1:f[6],a2:f[8],b2:f[11]};
+  const st=f[3], cur=hwCur(f);
   if(_hwSt!==st){ if(st===0x0b||(st===0x0c&&_hwSt!==0x0d)) closeFinalScoreModal(); /* 新的一局開始：關掉上一局的結算視窗（觀眾頁也跟著關） */
-    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; evMark('開賽'); render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); S.cdLen=3; cdRun(3); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
+    if(st===0x0b){ playCue('start'); resetTimer(true); S.a1=S.a2=S.a3=S.b1=S.b2=S.b3=0; _lastRec=null; evMark('開賽'); render(); /* 新的一場：得分與違規一併歸零（硬體開賽也會歸零） */ S.cdAt=Date.now(); S.cdLen=3; cdRun(3); publish(); /* 倒數音效開始＝新一場要開打：計時器先重置回完整時間 */ } hwTimer(_hwSt,st,f[5]); }
   else if(st===0x0c && S.timerRunning && Math.abs(calcRem()-f[5])>=2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); }
+  else if(st===0x0c && !S.timerRunning && f[5]>2){ S.timerSec=f[5]; S.timerStartAt=Date.now(); S.timerRunning=true; startTick(); renderTimer(); publish(); } /* 計分器在跑、網頁卻停著（例如按了重置）→ 立刻接回計分器的時間 */
+  else if(st===0x0d && !S.timerRunning && S.timerSec!==f[5]){ S.timerSec=f[5]; renderTimer(); publish(); }
   if(st===0x0c && _cdT) setTimeout(cdStop,700); /* 開賽了：GO! 再停留一下就收掉 */
   _hwSt=st;
+  /* 斷線雜訊：比賽中突然收到全部歸零的封包（同步器重開、訊號不穩），不當成分數減少，也不更新基準 */
+  if((st===0x0c||st===0x0d) && _hwPrev && Object.values(cur).every(v=>v===0) && Object.values(_hwPrev).some(v=>v>0)) return;
   if(_hwPrev && (st===0x0c||st===0x0d)){
-    for(const k in cur){ const d=cur[k]-_hwPrev[k]; if(d<0){ if(k[1]!=='2') scoreBy('計分器',k,d); } else for(let i=0;i<d;i++) hwUnit(k); }
+    for(const k in cur){ const d=cur[k]-_hwPrev[k]; if(d<0){ if(k[1]==='1') scoreBy('計分器',k,d); } else for(let i=0;i<d;i++) hwUnit(k); }
   }
   _hwPrev=cur;
+  try{ localStorage.setItem(_hwKey, JSON.stringify({p:cur, st, t:Date.now()})); }catch(e){}
+}
+/* 計分器最後一次的累計值存起來：USB／同步器斷線重連、甚至重新整理網頁後，用它當基準，
+   斷線期間在遙控器上按的分數，恢復連線後會一次補進來（不再被當成新的起點而漏掉） */
+const _hwKey='ds_hwprev_'+(gameId||'local');
+function hwRestorePrev(){
+  if(_hwPrev) return;
+  try{ const o=JSON.parse(localStorage.getItem(_hwKey)||'null'); if(o && o.p && (o.st===0x0c||o.st===0x0d) && Date.now()-o.t<5*60*1000 && !('a2' in o.p)){ _hwPrev=o.p; _hwSt=o.st; }  /* 只接回 5 分鐘內、比賽進行中的基準（舊格式不用） */ }catch(e){}
 }
 function hwFeed(v){
   _hwBuf.push(...v);
@@ -1683,7 +1718,7 @@ async function toggleSerial(autoPort,showAll){
   _hwManual=false;
   try{ _hwPort=autoPort||await navigator.serial.requestPort(showAll?{}:{filters:USB_SERIAL_FILTERS}); await _hwPort.open({baudRate:115200}); }
   catch(e){ _hwPort=null; if(e.name!=='NotFoundError'){ toast('計分器連線失敗：'+(e.message||e.name)+'（序列埠被其他分頁佔用時會失敗）'); hwUi('need','連線失敗：序列埠可能被其他分頁占用'); } else if(!autoPort){ /* 使用者取消選擇視窗：保持原本提示 */ } return false; }
-  _hwBuf=[]; _hwPrev=null; _hwSt=null; btn.textContent='中斷計分器'; setHwOn(true); hwUi('ok'); { let vid=''; try{ const i=_hwPort.getInfo(); if(i.usbVendorId) vid='　[USB '+i.usbVendorId.toString(16).toUpperCase().padStart(4,'0')+':'+(i.usbProductId||0).toString(16).toUpperCase().padStart(4,'0')+']'; console.log('計分器序列埠', i); }catch(e){} toast('計分器已連線（得分由遙控端輸入，畫面只留違規按鈕）'+vid); }
+  _hwBuf=[]; hwRestorePrev(); /* 不清掉上次的基準，斷線期間的分數才補得回來 */ btn.textContent='中斷計分器'; setHwOn(true); hwUi('ok'); { let vid=''; try{ const i=_hwPort.getInfo(); if(i.usbVendorId) vid='　[USB '+i.usbVendorId.toString(16).toUpperCase().padStart(4,'0')+':'+(i.usbProductId||0).toString(16).toUpperCase().padStart(4,'0')+']'; console.log('計分器序列埠', i); }catch(e){} toast('計分器已連線（得分由遙控端輸入，畫面只留違規按鈕）'+vid); }
   try{
     _hwReader=_hwPort.readable.getReader();
     for(;;){ const {value,done}=await _hwReader.read(); if(done)break; if(value)hwFeed(value); }
@@ -2250,6 +2285,19 @@ function localSave(){
      timerStartAt:S.timerStartAt,timerDuration:S.timerDuration}
   )); }catch(e){}
 }
+/* 本場已存的歷史紀錄：時間到後再調整分數時，用它把同一筆紀錄改成最新數字（不會多存一筆） */
+let _lastRec=null, _lastRecT=null;
+function updateLastRecord(){
+  if(!_lastRec) return;
+  clearTimeout(_lastRecT);
+  _lastRecT=setTimeout(()=>{
+    const r=_lastRec.rec;
+    Object.assign(r,{a1:S.a1,a2:S.a2,a3:S.a3,b1:S.b1,b2:S.b2,b3:S.b3,aF:S.a1-S.a2-S.a3,bF:S.b1-S.b2-S.b3,edited:Date.now()});
+    r.log=evCurrent().map(e=>JSON.parse(JSON.stringify(e)));
+    if(_lastRec.ref) _lastRec.ref.set(r).catch(()=>{});
+    else { try{ const q=JSON.parse(localStorage.getItem(LS_KEY+'_q')||'[]'); const i=q.findIndex(x=>x.ts===r.ts); if(i>=0){ q[i]=r; localStorage.setItem(LS_KEY+'_q',JSON.stringify(q)); } }catch(e){} }
+  },400);
+}
 function localSavePendingRecord(rec){
   try{
     const q=JSON.parse(localStorage.getItem(LS_KEY+'_q')||'[]');
@@ -2612,22 +2660,37 @@ function fitNameToWidth(el){
 function renderWinner(prefix, aF, bF){
   const teamA = document.getElementById(prefix+'TeamA');
   const teamB = document.getElementById(prefix+'TeamB');
-  const draw = aF === bF, aWin = aF > bF;
-  teamA.classList.toggle('win', !draw && aWin);
-  teamB.classList.toggle('win', !draw && !aWin);
-  document.getElementById(prefix+'ResultA').textContent = draw ? '平手' : (aWin ? '勝' : '');
-  document.getElementById(prefix+'ResultB').textContent = draw ? '平手' : (aWin ? '' : '勝');
+  /* 2026-12-08：不自行結算勝負，只顯示得分與違規次數，由裁判判定 */
+  teamA.classList.remove('win'); teamB.classList.remove('win');
+  document.getElementById(prefix+'ResultA').textContent = '';
+  document.getElementById(prefix+'ResultB').textContent = '';
+}
+function foulText(t){ return '進攻違規 '+S[t+'2']+'　防守違規 '+S[t+'3']; }
+/* ── 時間到後調整（#5 #7）：跳窗裡每隊的得分、進攻違規、防守違規都有 −／＋，改完自動更新歷史紀錄與觀眾畫面 ── */
+function renderFinalEdit(){
+  const lbl={1:'得分',2:'進攻違規',3:'防守違規'};
+  for(const t of ['a','b']){
+    const box=document.getElementById('fsEdit'+t.toUpperCase()); if(!box) continue;
+    box.innerHTML=[1,2,3].map(n=>`<div class="fe-row"><span class="fe-l">${lbl[n]}</span>`+
+      `<button class="fe-b" onclick="adjFinal('${t}${n}',-1)">−</button><span class="fe-v">${S[t+n]}</span>`+
+      `<button class="fe-b" onclick="adjFinal('${t}${n}',1)">＋</button></div>`).join('');
+  }
+}
+function adjFinal(k,d){
+  scoreBy('時間到後調整',k,d);
+  showFinalScoreModal();
 }
 /* ── 時間到！大字結算分數確認 ── */
 function showFinalScoreModal(){
   const aF = S.a1-S.a2-S.a3, bF = S.b1-S.b2-S.b3;
   document.getElementById('fsNameA').textContent = teamLabel('a');
   document.getElementById('fsNameB').textContent = teamLabel('b');
-  document.getElementById('fsFormulaA').textContent = '得分'+S.a1+' − 違規'+(S.a2+S.a3);
-  document.getElementById('fsFormulaB').textContent = '得分'+S.b1+' − 違規'+(S.b2+S.b3);
-  document.getElementById('fsScoreA').textContent = aF;
-  document.getElementById('fsScoreB').textContent = bF;
+  document.getElementById('fsFormulaA').textContent = foulText('a');
+  document.getElementById('fsFormulaB').textContent = foulText('b');
+  document.getElementById('fsScoreA').textContent = S.a1;
+  document.getElementById('fsScoreB').textContent = S.b1;
   renderWinner('fs', aF, bF);
+  renderFinalEdit();
   document.getElementById('finalScoreModal').classList.add('open');
   fitNameToWidth(document.getElementById('fsNameA'));
   fitNameToWidth(document.getElementById('fsNameB'));
@@ -2669,11 +2732,12 @@ function recordGame(){
   rec.log = evCurrent().map(e=>JSON.parse(JSON.stringify(e)));  /* 這場的加扣分明細一起存 */
   let historyTask;
   if(isOnline && _histRef){
-    historyTask = _histRef.push(rec)
+    const _pr = _histRef.push(rec); _lastRec = {rec, ref:_pr};
+    historyTask = _pr
       .then(()=>{ toast('本場結果已記錄'); return true; })
       .catch(()=>{ localSavePendingRecord(rec); toast('離線中，記錄暫存本機，上線後自動同步'); return false; });
   } else {
-    localSavePendingRecord(rec);
+    localSavePendingRecord(rec); _lastRec = {rec, ref:null};
     toast('離線中，記錄暫存本機，上線後自動同步');
     historyTask = Promise.resolve(false);
   }
@@ -2739,10 +2803,10 @@ function showSubmitScoreModal(){
   }
   document.getElementById('ssNameA').textContent = teamLabel('a');
   document.getElementById('ssNameB').textContent = teamLabel('b');
-  document.getElementById('ssFormulaA').textContent = '得分'+S.a1+' − 違規'+(S.a2+S.a3);
-  document.getElementById('ssFormulaB').textContent = '得分'+S.b1+' − 違規'+(S.b2+S.b3);
-  document.getElementById('ssScoreA').textContent = aF;
-  document.getElementById('ssScoreB').textContent = bF;
+  document.getElementById('ssFormulaA').textContent = foulText('a');
+  document.getElementById('ssFormulaB').textContent = foulText('b');
+  document.getElementById('ssScoreA').textContent = S.a1;
+  document.getElementById('ssScoreB').textContent = S.b1;
   renderWinner('ss', aF, bF);
   document.getElementById('submitScoreModal').classList.add('open');
   fitNameToWidth(document.getElementById('ssNameA'));
@@ -2806,17 +2870,15 @@ function renderHistory(records){
   const rows=records.map((r,idx)=>{
     const d=new Date(r.ts);
     const time=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    const win = r.aF>r.bF ? '<span class="ev-blue">藍勝</span>' : r.bF>r.aF ? '<span class="ev-red">紅勝</span>' : '平手';
     return `<tr><td>${time}</td><td>${lbls[r.period-1]||r.period} 賽場</td>
-      <td class="ev-blue">${r.teamA||'藍隊'}</td><td class="hs-num">${r.a1}</td><td class="hs-num">${r.a2}</td><td class="hs-num">${r.a3}</td><td class="hs-tot ev-blue">${r.aF}</td>
-      <td class="ev-red">${r.teamB||'紅隊'}</td><td class="hs-num">${r.b1}</td><td class="hs-num">${r.b2}</td><td class="hs-num">${r.b3}</td><td class="hs-tot ev-red">${r.bF}</td>
-      <td>${win}</td><td>${r.log ? `<button class="hist-log-btn" onclick="showLog(${idx})">明細</button>` : '<span style="color:var(--muted)">—</span>'}</td></tr>`;
+      <td class="ev-blue">${r.teamA||'藍隊'}</td><td class="hs-num">${r.a1}</td><td class="hs-num">${r.a2}</td><td class="hs-num">${r.a3}</td>
+      <td class="ev-red">${r.teamB||'紅隊'}</td><td class="hs-num">${r.b1}</td><td class="hs-num">${r.b2}</td><td class="hs-num">${r.b3}</td><td>${r.log ? `<button class="hist-log-btn" onclick="showLog(${idx})">明細</button>` : '<span style="color:var(--muted)">—</span>'}</td></tr>`;
   }).join('');
-  document.getElementById('histBody').innerHTML = rows || '<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">尚無紀錄，比賽結束後會自動儲存</td></tr>';
+  document.getElementById('histBody').innerHTML = rows || '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">尚無紀錄，比賽結束後會自動儲存</td></tr>';
 }
 function toggleHistory(){  /* 底部「歷史」按鈕：打開歷史視窗 */
   document.getElementById('historyModal').classList.add('open');
-  document.getElementById('histBody').innerHTML = '<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">讀取中…</td></tr>';
+  document.getElementById('histBody').innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">讀取中…</td></tr>';
   if(!_histRef){ renderHistory([]); return; }
   _histRef.limitToLast(30).once('value', snap=>{
     const records=[]; snap.forEach(c=>records.unshift(c.val())); renderHistory(records);
@@ -2844,7 +2906,7 @@ function renderLog(){
     '共 <b>'+evs.length+'</b> 筆　加分／違規 <b>'+evs.filter(e=>e.d>0).length+'</b>　撤銷 <b>'+evs.filter(e=>e.d<0).length+
     '</b>　<span style="color:#fbbf24">疑似誤按 <b>'+evs.filter(e=>e.undone).length+'</b></span>';
   const rows=log.slice().reverse().map(e=> e.mark
-    ? `<tr class="ev-mark"><td>${_hms(e.t)}</td><td>${_mmss(e.rem)}</td><td colspan="4">— ${e.mark} —　比分 ${e.a} : ${e.b}</td></tr>`
+    ? `<tr class="ev-mark"><td>${_hms(e.t)}</td><td>${_mmss(e.rem)}</td><td colspan="4">— ${e.mark} —　得分 ${e.a} : ${e.b}</td></tr>`
     : `<tr class="${e.undone?'ev-undone':e.d<0?'ev-undo':''}"><td>${_hms(e.t)}</td><td>${_mmss(e.rem)}</td>`+
       `<td class="${e.k&&e.k[0]==='a'?'ev-blue':'ev-red'}">${_evText(e)}</td><td>${e.src||''}</td><td>${e.a} : ${e.b}</td><td>${_evNote(e)}</td></tr>`).join('');
   document.getElementById('logBody').innerHTML = rows || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">這一場還沒有任何加扣分</td></tr>';
@@ -2863,9 +2925,8 @@ function _logRows(log, game){
 }
 function _resultRow(r){
   return { '結束時間':new Date(r.ts).toLocaleString('zh-TW',{hour12:false}), '賽場':(['A','B','C','D'][r.period-1]||r.period)+' 賽場',
-    '藍隊':r.teamA||'藍隊', '藍得分':r.a1, '藍進攻違規':r.a2, '藍防守違規':r.a3, '藍總分':r.aF,
-    '紅隊':r.teamB||'紅隊', '紅得分':r.b1, '紅進攻違規':r.b2, '紅防守違規':r.b3, '紅總分':r.bF,
-    '勝方':r.aF>r.bF?(r.teamA||'藍隊'):r.bF>r.aF?(r.teamB||'紅隊'):'平手' };
+    '藍隊':r.teamA||'藍隊', '藍得分':r.a1, '藍進攻違規':r.a2, '藍防守違規':r.a3, '藍違規合計':(r.a2||0)+(r.a3||0),
+    '紅隊':r.teamB||'紅隊', '紅得分':r.b1, '紅進攻違規':r.b2, '紅防守違規':r.b3, '紅違規合計':(r.b2||0)+(r.b3||0) };
 }
 function _download(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
 function _csv(rows){ if(!rows.length) return ''; const h=Object.keys(rows[0]); const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';

@@ -110,7 +110,7 @@
   .blue-panel .team-name { color:var(--blue-b); }
   .red-panel  .team-name { color:var(--red-b); }
 
-  .dot-matrix { display:flex; align-items:center; justify-content:center; gap:calc(var(--dot-size)*.9); }
+  .dot-matrix { display:flex; align-items:center; justify-content:center; gap:calc(var(--dot-size)*2); }
   .dot-digit { display:grid; grid-template-columns:repeat(8,var(--dot-size));
     grid-template-rows:repeat(13,var(--dot-size)); gap:calc(var(--dot-size)*.35); }
   .dot { width:var(--dot-size); height:var(--dot-size); border-radius:2px; background:rgba(255,255,255,.08); }
@@ -451,7 +451,8 @@ function buildDotFont(){
     const grid = Array.from({length:DOT_ROWS}, () => Array(DOT_COLS).fill(0));
     const fill = (r0,r1,c0,c1) => { for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++) grid[r][c]=1; };
     if(d === '1'){
-      fill(0, DOT_ROWS-1, 6, 7);
+      fill(0, DOT_ROWS-1, 3, 4); // "1" 特例：置中全高直條＋左上小斜勾，避免「13」被看成「8」
+      fill(1, 2, 1, 2); fill(2, 3, 0, 1);
     } else if(d === '7'){
       fill(0,1,0,7);
       fill(0, DOT_ROWS-1, 6, 7);
@@ -544,7 +545,7 @@ function updateDotSize(){
       const dm = gcv && gcv.__dotMatrixEl;
       const n = Math.max(1, (dm && dm.__lastStr ? dm.__lastStr.length : 1));
       if(gH > 0 && gW > 0){
-        const gs = Math.max(2, Math.min(gH / 17.2, gW / (n*10.45 + (n-1)*0.9)) * 0.97);
+        const gs = Math.max(2, Math.min(gH / 17.2, gW / (n*10.45 + (n-1)*2)) * 0.97);
         goalCell.style.setProperty('--dot-size', gs.toFixed(2) + 'px');
       }
     }
@@ -790,19 +791,19 @@ function handlePopup(){
   const b1 = popupState.b1 ?? S.b1, b2 = popupState.b2 ?? S.b2, b3 = popupState.b3 ?? S.b3;
   const aF = a1-a2-a3, bF = b1-b2-b3;
   document.getElementById('popupTitle').textContent =
-    popupState.type === 'final' ? '⏱ 時間到！本局結算' : '本場比分確認中…';
+    popupState.type === 'final' ? '⏱ 時間到！本局得分與違規' : '本場比分確認中…';
   document.getElementById('popNameA').textContent = teamAName;
   document.getElementById('popNameB').textContent = teamBName;
-  document.getElementById('popFormulaA').textContent = '得分'+a1+' − 違規'+(a2+a3);
-  document.getElementById('popFormulaB').textContent = '得分'+b1+' − 違規'+(b2+b3);
-  document.getElementById('popScoreA').textContent = aF;
-  document.getElementById('popScoreB').textContent = bF;
+  document.getElementById('popFormulaA').textContent = '進攻違規 '+a2+'　防守違規 '+a3;
+  document.getElementById('popFormulaB').textContent = '進攻違規 '+b2+'　防守違規 '+b3;
+  document.getElementById('popScoreA').textContent = a1;
+  document.getElementById('popScoreB').textContent = b1;
   /* 勝負由本機用比分自己算，不用另外同步一個欄位（popup已經帶了a1~b3，資料一定夠） */
-  const draw = aF === bF, aWin = aF > bF;
-  document.getElementById('popTeamA').classList.toggle('win', !draw && aWin);
-  document.getElementById('popTeamB').classList.toggle('win', !draw && !aWin);
-  document.getElementById('popResultA').textContent = draw ? '平手' : (aWin ? '勝' : '');
-  document.getElementById('popResultB').textContent = draw ? '平手' : (aWin ? '' : '勝');
+  /* 2026-12-08：不自行結算勝負，只顯示得分與違規次數 */
+  document.getElementById('popTeamA').classList.remove('win');
+  document.getElementById('popTeamB').classList.remove('win');
+  document.getElementById('popResultA').textContent = '';
+  document.getElementById('popResultB').textContent = '';
   overlay.classList.add('open');
   fitNameToWidth(document.getElementById('popNameA'));
   fitNameToWidth(document.getElementById('popNameB'));
