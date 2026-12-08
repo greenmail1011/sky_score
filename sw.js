@@ -3,7 +3,7 @@
    斷網時：直接用快取，計分板、觀眾計分板、首頁照樣能開、能重新整理。
    音效、圖片、Firebase 程式庫：先用快取（快），背景再更新。
    ※ 改版時把 CACHE 名稱的版本號改掉，舊快取會自動清除。 */
-const CACHE = 'sky-score-v2026.12.08.1';
+const CACHE = 'sky-score-v2026.12.08.2';
 const CORE = [
   './', 'index.html', '計分板.html', '觀眾計分板.html', 'version.js', 'tucda_logo.png',
   'sounds/start.mp3', 'sounds/whistle.mp3', 'sounds/end.mp3', 'sounds/t10.mp3', 'sounds/t30.mp3', 'sounds/land.mp3'

@@ -88,16 +88,28 @@ if(/[?&]game=/.test(location.search)) location.replace('計分板.html'+location
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
+  /* 進入賽場：要向雲端取得賽場固定碼。網路斷了或卡住時（雲端 4 秒沒回應），改用這台電腦上次進過這個賽場時記下的碼，
+     照樣能進入（計分板本身可離線運作，連網後自動同步）；這台電腦從沒進過這個賽場才會請你先連網。 */
+  const codeKey = c => 'ds_court_code_'+CFG+c;
+  function go(c, code, takeover){
+    try{ localStorage.setItem(codeKey(c), code); }catch(e){}
+    location.href = '計分板.html?game='+encodeURIComponent(code)+'&court='+c+'&fresh=1'+(takeover ? '&takeover=1' : '');
+  }
   async function enter(c, takeover){
     document.querySelectorAll('.court button').forEach(b=>b.disabled = true);
+    const el = document.getElementById('msg');
+    let saved=null; try{ saved = localStorage.getItem(codeKey(c)); }catch(e){}
     try{
-      /* 賽場固定碼：第一次使用時隨機產生並存起來，之後同一賽場永遠用同一組 */
-      const r = await db.ref(CFG+c+'/code').transaction(x=>x || genId(16));
-      const code = r.snapshot.val();
-      location.href = '計分板.html?game='+encodeURIComponent(code)+'&court='+c+'&fresh=1'+(takeover ? '&takeover=1' : '');
+      if(!navigator.onLine && saved){ go(c, saved, takeover); return; }
+      const r = await Promise.race([
+        db.ref(CFG+c+'/code').transaction(x=>x || genId(16)),
+        new Promise((_,rej)=>setTimeout(()=>rej({message:'雲端沒有回應（網路可能中斷）'}),4000))
+      ]);
+      go(c, r.snapshot.val(), takeover);
     }catch(e){
+      if(saved){ el.textContent='網路不穩，改用這台電腦記住的 '+c+' 賽場進入（連網後會自動同步）'; el.style.display='block'; setTimeout(()=>go(c, saved, takeover), 600); return; }
       document.querySelectorAll('.court button').forEach(b=>{ if(!b.classList.contains('take')) b.disabled = false; });
-      const el = document.getElementById('msg'); el.textContent = '無法進入：'+(e.code||e.message); el.style.display = 'block';
+      el.textContent = '無法進入：'+(e.code||e.message)+'。這台電腦還沒進過 '+c+' 賽場，請先連上網路再按一次。'; el.style.display = 'block';
     }
   }
   ['A','B'].forEach(c=>{
